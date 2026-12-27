@@ -60,8 +60,8 @@ groups them, so a path and a name start with the family itself: `crates/lock/cor
 The family `domain_driven_design` is shared by every project, so it lives in the repository `ddd`, and
 the root `Cargo.toml` links its crates from there: `domain_driven_design_core` and
 `domain_driven_design_infrastructure_repository_memory`. They bring their own `vocabulary.toml`. The gates
-live in the repository `rust-harness-gates`, as `docs/GATES.md` states, and the crate `gates` at the
-root links them.
+live in the repository `rust-harness-gates`, an input of the flake, as `docs/GATES.md` states. Every
+member of the workspace is a crate under `crates`.
 
 ## The shape of every family
 

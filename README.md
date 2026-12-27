@@ -24,7 +24,6 @@ Everything is written in Rust and packaged with Nix.
 | `crates/lock` | the mutex around a GPU, its domain, its use cases and the adapters of its ports |
 | `crates/process` | the technology that starts a program, shared by every family that drives one |
 | `crates/baton` | the product, the programs `baton` and `baton_host` |
-| `gates` | the link to the gates of `rust-harness-gates` and the settings of this repository |
 | `nix` | the flake, its packages, its checks, its dev shell and the module of NixOS |
 
 Every family has the same shape. `core` for its domain, `application` for the one library that contains its use cases and declares its ports, `infrastructure` for the technologies behind those ports, and

@@ -12,7 +12,6 @@ that do not state the same thing. A row whose name contains `<crate>` is a row f
 | `module` | check | the module of NixOS, evaluated on a host with one lock |
 | `baton` | package | the program without a privilege, which runs a program inside a lock |
 | `baton_host` | package | the helper that runs as root and enforces the locks |
-| `gates` | package | the program that judges the tree, the coverage and the message of a commit |
 | `default` | module | the module of NixOS, `nixosModules.default` |
 | `default` | shell | the dev shell `baton` |
 | `formatter` | formatter | the formatter of `nix fmt` |

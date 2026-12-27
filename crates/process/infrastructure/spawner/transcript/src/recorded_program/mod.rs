@@ -1,5 +1,5 @@
 use domain_driven_design_core::layer::{InfrastructureLayer, Layer};
-use process_core_invocation::{Completion, Invocation, RunningProgram};
+use process_core_invocation::{Completion, Invocation, ProgramState, RunningProgram};
 use std::io;
 use std::sync::{Arc, Mutex};
 
@@ -35,16 +35,16 @@ impl RunningProgram for RecordedProgram {
         Ok(self.completion)
     }
 
-    fn try_request_end(&mut self) -> io::Result<()> {
-        let mut end_requests = match self.end_requests.lock() {
-            Ok(end_requests) => end_requests,
-            Err(poison) => poison.into_inner(),
-        };
-        end_requests.push(self.invocation.clone());
-        Ok(())
+    fn try_request_end(self) -> io::Result<Self> {
+        match self.end_requests.lock() {
+            Ok(mut end_requests) => end_requests.push(self.invocation.clone()),
+            Err(poison) => poison.into_inner().push(self.invocation.clone()),
+        }
+        Ok(self)
     }
 
-    fn try_poll_completion(&mut self) -> io::Result<Option<Completion>> {
-        Ok(Some(self.completion.clone()))
+    fn try_poll_state(self) -> io::Result<ProgramState<Self>> {
+        let completion = self.completion;
+        Ok(ProgramState::Completion { completion })
     }
 }

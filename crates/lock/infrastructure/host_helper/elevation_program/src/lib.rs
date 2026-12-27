@@ -8,8 +8,10 @@ use domain_driven_design_core::adapter::Adapter;
 use domain_driven_design_core::layer::{InfrastructureLayer, Layer};
 use domain_driven_design_core::port::{DrivenPort, Port};
 use lock_application::acquisition::Acquisition;
+use lock_application::acquisition::mode::force_presence::ForcePresence;
 use lock_application::host_helper::HostHelper as HostHelperPort;
 use lock_application::release::Release;
+use lock_core_graphics_lock::PassthroughPresence;
 use process_core_invocation::{Completion, Invocation, Spawner, Stream};
 use std::ffi::OsString;
 
@@ -56,10 +58,10 @@ impl<SpawnerType: Spawner> HostHelperPort for HostHelper<SpawnerType> {
             request_arguments.push(String::from("--deadline"));
             request_arguments.push(deadline.as_millis().to_string());
         }
-        if acquisition_mode.force_presence() {
+        if acquisition_mode.force_presence() == ForcePresence::Presence {
             request_arguments.push(String::from("--force"));
         }
-        if acquisition_mode.passthrough_presence() {
+        if acquisition_mode.passthrough_presence() == PassthroughPresence::Presence {
             request_arguments.push(String::from("--passthrough"));
         }
         self.try_spawn_request(&request_arguments, Stream::Inheritance)

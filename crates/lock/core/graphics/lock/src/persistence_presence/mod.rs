@@ -1,0 +1,24 @@
+use domain_driven_design_core::layer::{DomainLayer, Layer};
+use domain_driven_design_core::value_object::ValueObject;
+
+#[derive(Clone, Debug, PartialEq, Eq, Hash, PartialOrd, Ord, Copy, Default)]
+pub enum PersistencePresence {
+    #[default]
+    Absence,
+    Presence,
+}
+
+impl Layer for PersistencePresence {
+    type Layer = DomainLayer;
+}
+
+impl ValueObject for PersistencePresence {}
+
+impl From<bool> for PersistencePresence {
+    fn from(presence: bool) -> Self {
+        match presence {
+            true => Self::Presence,
+            false => Self::Absence,
+        }
+    }
+}

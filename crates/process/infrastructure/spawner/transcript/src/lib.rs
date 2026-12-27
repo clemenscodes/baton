@@ -118,7 +118,7 @@ impl Spawner {
 #[cfg(test)]
 mod tests {
     use super::*;
-    use process_core_invocation::{RunningProgram, Stream};
+    use process_core_invocation::{ProgramState, RunningProgram, Stream};
     use std::ffi::OsString;
 
     mod fixture {
@@ -186,16 +186,18 @@ mod tests {
         let spawner = Spawner::from(());
         let invocation = fixture::invocation_factory("framelink");
 
-        let mut recorded_program = spawner.try_start_invocation(&invocation).unwrap();
-        let end_outcome = recorded_program.try_request_end();
-        let poll_outcome = recorded_program.try_poll_completion();
+        let program_state = spawner
+            .try_start_invocation(&invocation)
+            .and_then(RunningProgram::try_request_end)
+            .and_then(RunningProgram::try_poll_state)
+            .unwrap();
 
         let output = Vec::new();
-        assert!(end_outcome.is_ok());
-        assert_eq!(
-            poll_outcome.ok(),
-            Some(Some(Completion::Success { output }))
-        );
+        let expectation = Completion::Success { output };
+        assert!(matches!(
+            program_state,
+            ProgramState::Completion { completion } if completion == expectation
+        ));
         assert_eq!(spawner.end_requests(), vec![invocation]);
     }
 
@@ -226,7 +228,7 @@ mod tests {
                 .join()
         });
         let outcome = spawner.try_spawn_invocation(&invocation);
-        let mut recorded_program = spawner.try_start_invocation(&invocation).unwrap();
+        let recorded_program = spawner.try_start_invocation(&invocation).unwrap();
         let end_outcome = recorded_program.try_request_end();
 
         let output = Vec::new();

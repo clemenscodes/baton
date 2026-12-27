@@ -13,7 +13,9 @@ use domain_driven_design_core::adapter::Adapter;
 use domain_driven_design_core::layer::{InfrastructureLayer, Layer};
 use domain_driven_design_core::port::{DrivenPort, Port};
 use lock_application::program_runner::ProgramRunner as ProgramRunnerPort;
-use process_core_invocation::{Completion, Invocation, RunningProgram, Spawner, Stream};
+use process_core_invocation::{
+    Completion, Invocation, ProgramState, RunningProgram, Spawner, Stream,
+};
 use std::ffi::OsString;
 use std::io;
 use std::process;
@@ -97,22 +99,20 @@ impl<SpawnerType: Spawner, SignalTrapType: SignalTrap> ProgramRunner<SpawnerType
         )?;
         let check_interval = self.runner_configuration.check_interval();
         loop {
-            let maybe_completion = running_program
-                .try_poll_completion()
+            let program_state = running_program
+                .try_poll_state()
                 .map_err(|error| Self::compose_wait_failure(program_text, error))?;
-            match maybe_completion {
-                Some(completion) => return Ok(completion),
-                None => {
-                    let signal_presence = self.signal_trap.poll_signal_presence();
-                    match signal_presence {
-                        SignalPresence::Presence => running_program
-                            .try_request_end()
-                            .map_err(|error| Self::compose_wait_failure(program_text, error))?,
-                        SignalPresence::Absence => {}
-                    }
-                    thread::sleep(check_interval);
-                }
-            }
+            running_program = match program_state {
+                ProgramState::Completion { completion } => return Ok(completion),
+                ProgramState::Execution { running_program } => running_program,
+            };
+            running_program = match self.signal_trap.poll_signal_presence() {
+                SignalPresence::Presence => running_program
+                    .try_request_end()
+                    .map_err(|error| Self::compose_wait_failure(program_text, error))?,
+                SignalPresence::Absence => running_program,
+            };
+            thread::sleep(check_interval);
         }
     }
 
@@ -227,14 +227,21 @@ mod tests {
                 Err(io::Error::from(io::ErrorKind::Unsupported))
             }
 
-            fn try_request_end(&mut self) -> io::Result<()> {
+            fn try_request_end(self) -> io::Result<Self> {
                 self.end_requests.fetch_add(1, Ordering::SeqCst);
-                self.end_request.map_err(io::Error::from)
+                self.end_request.map_err(io::Error::from).map(|()| self)
             }
 
-            fn try_poll_completion(&mut self) -> io::Result<Option<Completion>> {
-                let maybe_completion = self.completion_queue.pop_front().unwrap_or(Ok(None));
-                maybe_completion.map_err(io::Error::from)
+            fn try_poll_state(mut self) -> io::Result<ProgramState<Self>> {
+                let completion_outcome = self.completion_queue.pop_front().unwrap_or(Ok(None));
+                completion_outcome
+                    .map_err(io::Error::from)
+                    .map(|maybe_completion| match maybe_completion {
+                        Some(completion) => ProgramState::Completion { completion },
+                        None => ProgramState::Execution {
+                            running_program: self,
+                        },
+                    })
             }
         }
 

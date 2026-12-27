@@ -69,7 +69,7 @@ impl Spawner {
 #[cfg(test)]
 mod tests {
     use super::*;
-    use process_core_invocation::{RunningProgram, Variable};
+    use process_core_invocation::{ProgramState, RunningProgram, Variable};
     use std::ffi::OsString;
 
     mod fixture {
@@ -149,17 +149,21 @@ mod tests {
         );
         let spawner = Spawner::from(());
 
-        let mut child_program = spawner.try_start_invocation(&invocation).unwrap();
+        let child_program = spawner.try_start_invocation(&invocation).unwrap();
         std::thread::sleep(std::time::Duration::from_millis(300));
-        let maybe_completion = child_program.try_poll_completion().unwrap();
-        child_program.try_request_end().unwrap();
-        let completion = child_program.try_wait_completion().unwrap();
+        let program_state = child_program.try_poll_state().unwrap();
+        let ProgramState::Execution { running_program } = program_state else {
+            panic!("the program ended before its request to end.");
+        };
+        let completion = running_program
+            .try_request_end()
+            .and_then(RunningProgram::try_wait_completion)
+            .unwrap();
 
         let expectation = Completion::Failure {
             status: String::from("exit status: 42"),
             maybe_code: Some(42),
         };
-        assert_eq!(maybe_completion, None);
         assert_eq!(completion, expectation);
     }
 
@@ -168,16 +172,19 @@ mod tests {
         let invocation = fixture::invocation_factory("true", &[], Stream::Inheritance);
         let spawner = Spawner::from(());
 
-        let mut child_program = spawner.try_start_invocation(&invocation).unwrap();
-        let mut maybe_completion = None;
-        while maybe_completion.is_none() {
-            maybe_completion = child_program.try_poll_completion().unwrap();
-        }
-        let end_outcome = child_program.try_request_end();
+        let child_program = spawner.try_start_invocation(&invocation).unwrap();
+        std::thread::sleep(std::time::Duration::from_millis(300));
+        let program_state = child_program
+            .try_request_end()
+            .and_then(RunningProgram::try_poll_state)
+            .unwrap();
 
         let output = Vec::new();
-        assert_eq!(maybe_completion, Some(Completion::Success { output }));
-        assert!(end_outcome.is_ok());
+        let expectation = Completion::Success { output };
+        assert!(matches!(
+            program_state,
+            ProgramState::Completion { completion } if completion == expectation
+        ));
     }
 
     #[test]

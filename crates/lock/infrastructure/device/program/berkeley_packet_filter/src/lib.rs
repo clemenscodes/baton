@@ -736,7 +736,8 @@ mod tests {
 
         assert!(matches!(outcome, Err(DeviceProgramError::Hierarchy { .. })));
         let pin_directory = fixture::pin_directory_factory("readonly");
-        let mut permissions = fs::metadata(&pin_directory).unwrap().permissions();
+        let pin_permissions = fs::metadata(&pin_directory).unwrap().permissions();
+        let mut permissions = pin_permissions.clone();
         permissions.set_readonly(true);
         fs::set_permissions(&pin_directory, permissions).unwrap();
         let program_configuration = ProgramConfiguration::from((
@@ -753,9 +754,7 @@ mod tests {
             outcome,
             Err(DeviceProgramError::PinDirectory { .. })
         ));
-        let mut permissions = fs::metadata(&pin_directory).unwrap().permissions();
-        permissions.set_readonly(false);
-        fs::set_permissions(&pin_directory, permissions).unwrap();
+        fs::set_permissions(&pin_directory, pin_permissions).unwrap();
         fs::remove_dir_all(pin_directory).unwrap();
         let pin_directory = fixture::pin_directory_factory("notadir");
         fs::write(pin_directory.join("blocker"), "").unwrap();

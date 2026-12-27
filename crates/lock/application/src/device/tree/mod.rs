@@ -1,6 +1,7 @@
 use domain_driven_design_core::port::DrivenPort;
 use lock_core_device_address::DeviceAddress;
 use lock_core_device_file::DeviceFile;
+use lock_core_graphics_lock::PersistencePresence;
 use lock_core_graphics_user::GraphicsUser;
 use std::error;
 
@@ -23,11 +24,14 @@ pub trait DeviceTree: DrivenPort {
 
     fn check_identity_presence(&self, device_file: &DeviceFile) -> bool;
 
-    fn try_bind_passthrough(&self, device_address: &DeviceAddress) -> Result<bool, Self::Error>;
+    fn try_bind_passthrough(
+        &self,
+        device_address: &DeviceAddress,
+    ) -> Result<PersistencePresence, Self::Error>;
 
     fn try_release_passthrough(
         &self,
         device_address: &DeviceAddress,
-        persistence_presence: bool,
+        persistence_presence: PersistencePresence,
     ) -> Result<(), Self::Error>;
 }

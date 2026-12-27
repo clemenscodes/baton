@@ -1,13 +1,14 @@
 use crate::RequestError;
 use domain_driven_design_core::layer::{ApplicationLayer, Layer};
+use lock_core_graphics_lock::{DefaultPresence, YieldPresence};
 use lock_core_name::{ApplicationName, LockName};
 
 #[derive(Clone, Debug, PartialEq, Eq, Hash, PartialOrd, Ord)]
 pub struct Admission {
     lock_name: LockName,
     application_name: ApplicationName,
-    default_presence: bool,
-    yield_presence: bool,
+    default_presence: DefaultPresence,
+    yield_presence: YieldPresence,
 }
 
 impl Layer for Admission {
@@ -23,11 +24,11 @@ impl Admission {
         &self.application_name
     }
 
-    pub fn default_presence(&self) -> bool {
+    pub fn default_presence(&self) -> DefaultPresence {
         self.default_presence
     }
 
-    pub fn yield_presence(&self) -> bool {
+    pub fn yield_presence(&self) -> YieldPresence {
         self.yield_presence
     }
 }
@@ -48,8 +49,8 @@ impl TryFrom<(String, String, bool, bool)> for Admission {
         Ok(Self {
             lock_name,
             application_name,
-            default_presence,
-            yield_presence,
+            default_presence: DefaultPresence::from(default_presence),
+            yield_presence: YieldPresence::from(yield_presence),
         })
     }
 }
@@ -70,7 +71,8 @@ mod tests {
 
         assert_eq!(command.lock_name().text(), "rtx3080");
         assert_eq!(command.application_name().text(), "desktop");
-        assert!(command.default_presence());
+        assert_eq!(command.default_presence(), DefaultPresence::Presence);
+        assert_eq!(command.yield_presence(), YieldPresence::Absence);
     }
 
     #[test]

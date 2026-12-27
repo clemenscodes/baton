@@ -1,10 +1,12 @@
 mod completion;
+mod program_state;
 mod running_program;
 mod spawner;
 mod stream;
 mod variable;
 
 pub use completion::Completion;
+pub use program_state::ProgramState;
 pub use running_program::RunningProgram;
 pub use spawner::Spawner;
 pub use stream::Stream;

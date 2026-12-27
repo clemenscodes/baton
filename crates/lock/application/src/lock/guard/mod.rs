@@ -183,7 +183,7 @@ mod tests {
             }
         }
 
-        impl<'guard> GuardPorts for &'guard FixtureGuard {
+        impl GuardPorts for &FixtureGuard {
             type HostHelper = FixtureGuard;
             type ProgramRunner = FixtureGuard;
 

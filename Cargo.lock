@@ -591,6 +591,7 @@ dependencies = [
  "lock_application",
  "lock_core_device_address",
  "lock_core_device_file",
+ "lock_core_graphics_lock",
  "lock_core_graphics_user",
  "process_core_invocation",
  "process_infrastructure_spawner_transcript",
@@ -603,6 +604,7 @@ version = "0.0.0"
 dependencies = [
  "domain_driven_design_core",
  "lock_application",
+ "lock_core_graphics_lock",
  "process_core_invocation",
  "process_infrastructure_spawner_transcript",
 ]

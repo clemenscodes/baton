@@ -1,5 +1,5 @@
 use domain_driven_design_core::layer::{InfrastructureLayer, Layer};
-use process_core_invocation::{Completion, RunningProgram};
+use process_core_invocation::{Completion, ProgramState, RunningProgram};
 use std::io;
 use std::process::{Child, ExitStatus, Output};
 
@@ -23,21 +23,26 @@ impl RunningProgram for ChildProgram {
         self.try_read_completion()
     }
 
-    fn try_request_end(&mut self) -> io::Result<()> {
+    fn try_request_end(mut self) -> io::Result<Self> {
         let status_outcome = self.child.try_wait();
-        status_outcome.and_then(|maybe_status| match maybe_status {
-            Some(_) => Ok(()),
-            None => Self::try_send_termination(&self.child),
-        })
+        status_outcome
+            .and_then(|maybe_status| match maybe_status {
+                Some(_) => Ok(()),
+                None => Self::try_send_termination(&self.child),
+            })
+            .map(|()| self)
     }
 
-    fn try_poll_completion(&mut self) -> io::Result<Option<Completion>> {
+    fn try_poll_state(mut self) -> io::Result<ProgramState<Self>> {
         let status_outcome = self.child.try_wait();
-        status_outcome.map(|maybe_status| {
-            maybe_status.map(|exit_status| {
-                let output = Vec::new();
-                Self::compose_status_completion(exit_status, output)
-            })
+        status_outcome.map(|maybe_status| match maybe_status {
+            Some(exit_status) => {
+                let completion = Self::compose_status_completion(exit_status, Vec::new());
+                ProgramState::Completion { completion }
+            }
+            None => ProgramState::Execution {
+                running_program: self,
+            },
         })
     }
 }

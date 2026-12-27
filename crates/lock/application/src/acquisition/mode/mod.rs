@@ -1,11 +1,15 @@
+pub mod force_presence;
+
+use crate::acquisition::mode::force_presence::ForcePresence;
 use domain_driven_design_core::layer::{ApplicationLayer, Layer};
+use lock_core_graphics_lock::PassthroughPresence;
 use std::time::Duration;
 
 #[derive(Clone, Debug, PartialEq, Eq, Hash, PartialOrd, Ord, Copy, Default)]
 pub struct AcquisitionMode {
     maybe_deadline: Option<Duration>,
-    force_presence: bool,
-    passthrough_presence: bool,
+    force_presence: ForcePresence,
+    passthrough_presence: PassthroughPresence,
 }
 
 impl Layer for AcquisitionMode {
@@ -17,11 +21,11 @@ impl AcquisitionMode {
         self.maybe_deadline
     }
 
-    pub fn force_presence(&self) -> bool {
+    pub fn force_presence(&self) -> ForcePresence {
         self.force_presence
     }
 
-    pub fn passthrough_presence(&self) -> bool {
+    pub fn passthrough_presence(&self) -> PassthroughPresence {
         self.passthrough_presence
     }
 }
@@ -32,8 +36,8 @@ impl From<(Option<Duration>, bool, bool)> for AcquisitionMode {
     ) -> Self {
         Self {
             maybe_deadline,
-            force_presence,
-            passthrough_presence,
+            force_presence: ForcePresence::from(force_presence),
+            passthrough_presence: PassthroughPresence::from(passthrough_presence),
         }
     }
 }
@@ -49,7 +53,10 @@ mod tests {
         let acquisition_mode = AcquisitionMode::from((maybe_deadline, true, false));
 
         assert_eq!(acquisition_mode.maybe_deadline(), maybe_deadline);
-        assert!(acquisition_mode.force_presence());
-        assert!(!acquisition_mode.passthrough_presence());
+        assert_eq!(acquisition_mode.force_presence(), ForcePresence::Presence);
+        assert_eq!(
+            acquisition_mode.passthrough_presence(),
+            PassthroughPresence::Absence
+        );
     }
 }

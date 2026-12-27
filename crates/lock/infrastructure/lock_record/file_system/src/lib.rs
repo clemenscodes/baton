@@ -177,6 +177,7 @@ mod tests {
     use lock_core_demand::GraphicsDemand;
     use lock_core_device_address::DeviceAddress;
     use lock_core_device_file::{DeviceFile, DeviceKind};
+    use lock_core_graphics_lock::{DefaultPresence, PersistencePresence};
     use lock_core_graphics_user::GraphicsUser;
     use lock_core_name::ApplicationName;
     use std::env;
@@ -204,23 +205,26 @@ mod tests {
             let lock_name = LockName::try_from(String::from(lock_text)).unwrap();
             let mut graphics_lock = GraphicsLock::from((lock_name, 2));
             let device_address = DeviceAddress::try_from(String::from("0000:03:00.0")).unwrap();
-            graphics_lock.try_add_device(device_address).unwrap();
-            graphics_lock.replace_device_files(vec![
+            graphics_lock = graphics_lock.try_add_device(device_address).unwrap();
+            graphics_lock = graphics_lock.replace_device_files(vec![
                 DeviceFile::from((DeviceKind::CharacterDevice, 195, 1)),
                 DeviceFile::from((DeviceKind::BlockDevice, 8, 0)),
             ]);
-            graphics_lock
-                .try_admit(application_name_factory("desktop"), true)
+            graphics_lock = graphics_lock
+                .try_admit(
+                    application_name_factory("desktop"),
+                    DefaultPresence::Presence,
+                )
                 .unwrap();
-            graphics_lock
-                .try_admit(application_name_factory("winix"), false)
+            graphics_lock = graphics_lock
+                .try_admit(application_name_factory("winix"), DefaultPresence::Absence)
                 .unwrap();
             let graphics_demand = GraphicsDemand::from((application_name_factory("desktop"), 9));
-            graphics_lock.try_record_demand(graphics_demand).unwrap();
-            graphics_lock
+            graphics_lock = graphics_lock.try_record_demand(graphics_demand).unwrap();
+            graphics_lock = graphics_lock
                 .try_recover_owner(application_name_factory("winix"))
                 .unwrap();
-            graphics_lock.record_console_users(vec![
+            graphics_lock = graphics_lock.record_console_users(vec![
                 GraphicsUser::ConsoleUser { console_index: 1 },
                 GraphicsUser::FramebufferUser {
                     device_text: String::from("efi-framebuffer.0"),
@@ -232,7 +236,7 @@ mod tests {
                     control_group_text: String::from("/user.slice"),
                 },
             ]);
-            graphics_lock.record_passthrough(true);
+            graphics_lock = graphics_lock.record_passthrough(PersistencePresence::Presence);
             graphics_lock
         }
     }
@@ -256,6 +260,30 @@ mod tests {
     }
 
     #[test]
+    fn a_record_names_the_kind_of_every_user_as_the_records_of_every_host_do() {
+        let record_directory = fixture::record_directory_factory("kind");
+        let lock_record = fixture::lock_record_factory(&record_directory);
+        lock_record.try_lease_records().unwrap();
+
+        lock_record
+            .try_store_lock(&fixture::graphics_lock_factory("rtx3080"))
+            .unwrap();
+
+        let record_text = fs::read_to_string(record_directory.join("rtx3080.json")).unwrap();
+        for expectation in [
+            "\"ConsoleUser\"",
+            "\"FramebufferUser\"",
+            "\"ProcessUser\"",
+            "\"yield_presence\": false",
+            "\"passthrough_presence\": true",
+            "\"persistence_presence\": true",
+        ] {
+            assert!(record_text.contains(expectation), "{expectation}");
+        }
+        fs::remove_dir_all(record_directory).unwrap();
+    }
+
+    #[test]
     fn every_lock_loads_in_the_order_of_its_name_and_a_deletion_removes_it() {
         let record_directory = fixture::record_directory_factory("order");
         let lock_record = fixture::lock_record_factory(&record_directory);
@@ -263,7 +291,7 @@ mod tests {
             fixture::graphics_lock_factory("quadro"),
             fixture::graphics_lock_factory("arc"),
         ];
-        graphics_lock[1].clear_passthrough();
+        graphics_lock[1] = graphics_lock[1].clone().clear_passthrough().clear_owner();
         assert_eq!(lock_record.try_load_locks().unwrap(), Vec::new());
         lock_record.try_lease_records().unwrap();
         lock_record.try_store_lock(&graphics_lock[0]).unwrap();

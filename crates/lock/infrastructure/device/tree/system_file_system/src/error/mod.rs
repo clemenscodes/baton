@@ -36,6 +36,10 @@ pub enum DeviceTreeError {
         command_text: String,
         status: String,
     },
+    Restoration {
+        error: Box<DeviceTreeError>,
+        restoration_errors: Vec<DeviceTreeError>,
+    },
 }
 
 impl Layer for DeviceTreeError {
@@ -82,6 +86,19 @@ impl fmt::Display for DeviceTreeError {
                 command_text,
                 status,
             } => write!(formatter, "{command_text} ended with {status}"),
+            Self::Restoration {
+                error,
+                restoration_errors,
+            } => {
+                let restoration_texts = Vec::from_iter(
+                    restoration_errors.iter().map(DeviceTreeError::to_string),
+                );
+                write!(
+                    formatter,
+                    "{error}, and the GPU was not restored, {}",
+                    restoration_texts.join(", ")
+                )
+            }
         }
     }
 }
@@ -123,6 +140,16 @@ mod tests {
                 command_text: String::from("nvidia-smi -pm 0"),
                 status: String::from("exit status: 1"),
             },
+            DeviceTreeError::Restoration {
+                error: Box::new(DeviceTreeError::ProgramCompletion {
+                    command_text: String::from("nvidia-smi drain -m 1"),
+                    status: String::from("exit status: 3"),
+                }),
+                restoration_errors: vec![DeviceTreeError::ProgramCompletion {
+                    command_text: String::from("nvidia-smi drain -m 0"),
+                    status: String::from("exit status: 4"),
+                }],
+            },
         ];
 
         let text = error.map(|error| error.to_string());
@@ -139,6 +166,7 @@ mod tests {
                 "/sys/bus/pci/drivers/vfio-pci/bind did not change within the deadline of the binding",
                 "a program could not be started, permission denied",
                 "nvidia-smi -pm 0 ended with exit status: 1",
+                "nvidia-smi drain -m 1 ended with exit status: 3, and the GPU was not restored, nvidia-smi drain -m 0 ended with exit status: 4",
             ]
         );
     }

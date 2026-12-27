@@ -3,6 +3,7 @@ pub mod error;
 mod step;
 
 use crate::acquisition::Acquisition;
+use crate::acquisition::mode::force_presence::ForcePresence;
 use crate::admission::Admission;
 use crate::control_group::ControlGroup;
 use crate::device::program::DeviceProgram;
@@ -27,7 +28,9 @@ use domain_driven_design_core::layer::{ApplicationLayer, Layer};
 use domain_driven_design_core::query::SynchronousQueryHandler;
 use lock_core_demand::GraphicsDemand;
 use lock_core_device_file::DeviceFile;
-use lock_core_graphics_lock::GraphicsLock;
+use lock_core_graphics_lock::{
+    DefaultPresence, GraphicsLock, PassthroughPresence, PersistencePresence, YieldPresence,
+};
 use lock_core_graphics_user::GraphicsUser;
 use lock_core_name::{ApplicationName, LockName};
 use std::fmt;
@@ -88,11 +91,11 @@ impl<PortsType: LockPorts> SynchronousCommandHandler<Enclosure> for LockAdminist
             .max()
             .map_or(0, |map_index| map_index + 1);
         let lock_name = enclosure.lock_name().clone();
-        let mut graphics_lock = maybe_graphics_lock
-            .unwrap_or_else(|| GraphicsLock::from((lock_name, map_index)));
-        graphics_lock.try_add_device(enclosure.device_address())?;
+        let graphics_lock = maybe_graphics_lock
+            .unwrap_or_else(|| GraphicsLock::from((lock_name, map_index)))
+            .try_add_device(enclosure.device_address())?;
         self.try_permit_host(&graphics_lock)?;
-        self.try_update_device_files(&mut graphics_lock)?;
+        let graphics_lock = self.try_update_device_files(graphics_lock)?;
         self.try_store_lock(&graphics_lock)?;
         Ok(Self::compose_texts(graphics_lock.device_files()))
     }
@@ -103,12 +106,16 @@ impl<PortsType: LockPorts> SynchronousCommandHandler<Admission> for LockAdminist
 
     fn dispatch_command(&self, admission: Admission) -> Self::Outcome {
         let _record_lease = self.try_lease_records()?;
-        let mut graphics_lock = self.try_load_lock(admission.lock_name())?;
         let application_name = admission.application_name();
-        graphics_lock.try_admit(application_name.clone(), admission.default_presence())?;
-        if admission.default_presence() {
-            graphics_lock.record_yield_presence(admission.yield_presence());
-        }
+        let admitted_lock = self
+            .try_load_lock(admission.lock_name())?
+            .try_admit(application_name.clone(), admission.default_presence())?;
+        let graphics_lock = match admission.default_presence() {
+            DefaultPresence::Presence => {
+                admitted_lock.record_yield_presence(admission.yield_presence())
+            }
+            DefaultPresence::Absence => admitted_lock,
+        };
         let path_text = graphics_lock.application_path_text(application_name);
         self.lock_ports
             .control_group()
@@ -126,11 +133,11 @@ impl<PortsType: LockPorts> SynchronousCommandHandler<Dismissal> for LockAdminist
 
     fn dispatch_command(&self, dismissal: Dismissal) -> Self::Outcome {
         let _record_lease = self.try_lease_records()?;
-        let mut graphics_lock = self.try_load_lock(dismissal.lock_name())?;
+        let graphics_lock = self.try_load_lock(dismissal.lock_name())?;
         let application_name = dismissal.application_name();
         let permission_presence = graphics_lock.maybe_permitted_application()
             == Some(application_name);
-        graphics_lock.try_dismiss(application_name)?;
+        let graphics_lock = graphics_lock.try_dismiss(application_name)?;
         if permission_presence {
             self.try_revoke_application(&graphics_lock, application_name)?;
         }
@@ -154,8 +161,9 @@ impl<PortsType: LockPorts> SynchronousCommandHandler<Acquisition>
         let graphics_demand = GraphicsDemand::from((application_name, waiter_identifier));
         {
             let _record_lease = self.try_lease_records()?;
-            let mut graphics_lock = self.try_load_lock(acquisition.lock_name())?;
-            graphics_lock.try_record_demand(graphics_demand.clone())?;
+            let graphics_lock = self
+                .try_load_lock(acquisition.lock_name())?
+                .try_record_demand(graphics_demand.clone())?;
             self.try_store_lock(&graphics_lock)?;
         }
         let check_interval = self.lock_setting.check_interval();
@@ -175,8 +183,9 @@ impl<PortsType: LockPorts> SynchronousCommandHandler<Acquisition>
                 && wait_duration >= deadline
             {
                 let _record_lease = self.try_lease_records()?;
-                let mut graphics_lock = self.try_load_lock(acquisition.lock_name())?;
-                graphics_lock.drop_demand(waiter_identifier);
+                let graphics_lock = self
+                    .try_load_lock(acquisition.lock_name())?
+                    .drop_demand(waiter_identifier);
                 self.try_store_lock(&graphics_lock)?;
                 let lock_name = acquisition.lock_name().clone();
                 return Err(AdministrationError::DeadlineExpiry {
@@ -195,10 +204,11 @@ impl<PortsType: LockPorts> SynchronousCommandHandler<Release> for LockAdministra
 
     fn dispatch_command(&self, release: Release) -> Self::Outcome {
         let _record_lease = self.try_lease_records()?;
-        let mut graphics_lock = self.try_load_lock(release.lock_name())?;
         let application_name = release.application_name();
-        graphics_lock.try_release(application_name)?;
-        self.try_restore_lock(&mut graphics_lock, application_name)?;
+        let graphics_lock = self
+            .try_load_lock(release.lock_name())?
+            .try_release(application_name)?;
+        let graphics_lock = self.try_restore_lock(graphics_lock, application_name)?;
         self.try_store_lock(&graphics_lock)
     }
 }
@@ -213,8 +223,8 @@ impl<PortsType: LockPorts> SynchronousCommandHandler<Refresh> for LockAdministra
             .lock_record()
             .try_load_locks()
             .map_err(|error| AdministrationError::LockRecord { error })?;
-        for mut graphics_lock in graphics_locks {
-            self.try_update_device_files(&mut graphics_lock)?;
+        for recorded_lock in graphics_locks {
+            let graphics_lock = self.try_update_device_files(recorded_lock)?;
             self.try_store_lock(&graphics_lock)?;
         }
         Ok(())
@@ -226,8 +236,8 @@ impl<PortsType: LockPorts> SynchronousCommandHandler<Removal> for LockAdministra
 
     fn dispatch_command(&self, removal: Removal) -> Self::Outcome {
         let _record_lease = self.try_lease_records()?;
-        let mut graphics_lock = self.try_load_lock(removal.lock_name())?;
-        self.try_settle_lock(&mut graphics_lock)?;
+        let recorded_lock = self.try_load_lock(removal.lock_name())?;
+        let graphics_lock = self.try_settle_lock(recorded_lock)?;
         if let Some(owner_name) = graphics_lock.maybe_owner() {
             let lock_name = graphics_lock.lock_name().clone();
             let owner_name = owner_name.clone();
@@ -312,19 +322,20 @@ impl<PortsType: LockPorts> LockAdministration<PortsType> {
         graphics_demand: &GraphicsDemand,
     ) -> Result<AcquisitionStep, LockAdministrationError<PortsType>> {
         let _record_lease = self.try_lease_records()?;
-        let mut graphics_lock = self.try_load_lock(acquisition.lock_name())?;
-        self.try_settle_lock(&mut graphics_lock)?;
-        graphics_lock.try_record_demand(graphics_demand.clone())?;
+        let recorded_lock = self.try_load_lock(acquisition.lock_name())?;
+        let graphics_lock = self
+            .try_settle_lock(recorded_lock)?
+            .try_record_demand(graphics_demand.clone())?;
         let acquisition_mode = acquisition.acquisition_mode();
         let force_presence = acquisition_mode.force_presence();
         let application_name = acquisition.application_name();
         let turn_presence = graphics_lock.maybe_first_demand() == Some(graphics_demand);
-        if !force_presence && !turn_presence {
+        if force_presence == ForcePresence::Absence && !turn_presence {
             self.try_store_lock(&graphics_lock)?;
             let user_text = Self::compose_demand_text(&graphics_lock);
             return Ok(AcquisitionStep::Wait { user_text });
         }
-        if !force_presence
+        if force_presence == ForcePresence::Absence
             && let Some(owner_name) = graphics_lock.maybe_owner()
             && owner_name != application_name
             && graphics_lock.maybe_yielding_owner() != Some(owner_name)
@@ -358,14 +369,14 @@ impl<PortsType: LockPorts> LockAdministration<PortsType> {
                 .filter(|process_user| !yielding_users.contains(process_user))
                 .cloned(),
         );
-        if !force_presence && !foreign_users.is_empty() {
+        if force_presence == ForcePresence::Absence && !foreign_users.is_empty() {
             self.try_store_lock(&graphics_lock)?;
             let user_text = Self::compose_texts(&foreign_users).join(", ");
             return Ok(AcquisitionStep::Wait { user_text });
         }
         let process_users = match force_presence {
-            true => process_users,
-            false => yielding_users,
+            ForcePresence::Presence => process_users,
+            ForcePresence::Absence => yielding_users,
         };
         if !process_users.is_empty() {
             if let Some(permitted_application) = graphics_lock.maybe_permitted_application()
@@ -392,28 +403,41 @@ impl<PortsType: LockPorts> LockAdministration<PortsType> {
                 .try_unbind_console_user(console_user)
                 .map_err(|error| AdministrationError::DeviceTree { error })?;
         }
-        graphics_lock.record_console_users(console_users);
-        graphics_lock.assign_demand_owner(graphics_demand);
+        let graphics_lock = graphics_lock
+            .record_console_users(console_users)
+            .assign_demand_owner(graphics_demand);
         self.try_permit_application(&graphics_lock, application_name)?;
         let path_text = graphics_lock.application_path_text(application_name);
         self.lock_ports
             .control_group()
             .try_move_process(&path_text, graphics_demand.waiter_identifier())
             .map_err(|error| AdministrationError::ControlGroup { error })?;
-        if acquisition_mode.passthrough_presence() && !graphics_lock.passthrough_presence() {
-            self.try_enter_host()?;
-            let mut persistence_presence = false;
-            for device_address in graphics_lock.device_addresses() {
-                let device_persistence = device_tree
-                    .try_bind_passthrough(device_address)
-                    .map_err(|error| AdministrationError::DeviceTree { error })?;
-                persistence_presence = persistence_presence || device_persistence;
-            }
-            graphics_lock.record_passthrough(persistence_presence);
-            self.try_extend_device_files(&mut graphics_lock)?;
-        }
+        let handover_presence = acquisition_mode.passthrough_presence()
+            == PassthroughPresence::Presence
+            && graphics_lock.passthrough_presence() == PassthroughPresence::Absence;
+        let graphics_lock = match handover_presence {
+            true => self.try_bind_passthrough(graphics_lock)?,
+            false => graphics_lock,
+        };
         self.try_store_lock(&graphics_lock)?;
         Ok(AcquisitionStep::Ownership)
+    }
+
+    fn try_bind_passthrough(
+        &self,
+        graphics_lock: GraphicsLock,
+    ) -> Result<GraphicsLock, LockAdministrationError<PortsType>> {
+        self.try_enter_host()?;
+        let device_tree = self.lock_ports.device_tree();
+        let mut persistence_presence = PersistencePresence::Absence;
+        for device_address in graphics_lock.device_addresses() {
+            let device_persistence = device_tree
+                .try_bind_passthrough(device_address)
+                .map_err(|error| AdministrationError::DeviceTree { error })?;
+            persistence_presence = persistence_presence.max(device_persistence);
+        }
+        let graphics_lock = graphics_lock.record_passthrough(persistence_presence);
+        self.try_extend_device_files(graphics_lock)
     }
 
     fn try_end_process_users(
@@ -470,14 +494,19 @@ impl<PortsType: LockPorts> LockAdministration<PortsType> {
 
     fn try_settle_lock(
         &self,
-        graphics_lock: &mut GraphicsLock,
-    ) -> Result<(), LockAdministrationError<PortsType>> {
+        graphics_lock: GraphicsLock,
+    ) -> Result<GraphicsLock, LockAdministrationError<PortsType>> {
         let task_table = self.lock_ports.task_table();
-        graphics_lock.retain_demands(|waiter_identifier| {
-            task_table.check_process_presence(waiter_identifier)
-        });
+        let waiter_identifiers = Vec::from_iter(
+            graphics_lock
+                .graphics_demands()
+                .iter()
+                .map(GraphicsDemand::waiter_identifier)
+                .filter(|waiter_identifier| task_table.check_process_presence(*waiter_identifier)),
+        );
+        let graphics_lock = graphics_lock.retain_demands(&waiter_identifiers);
         let Some(owner_name) = graphics_lock.maybe_owner().cloned() else {
-            return Ok(());
+            return Ok(graphics_lock);
         };
         let path_text = graphics_lock.application_path_text(&owner_name);
         let population_presence = self
@@ -486,38 +515,45 @@ impl<PortsType: LockPorts> LockAdministration<PortsType> {
             .try_check_population(&path_text)
             .map_err(|error| AdministrationError::ControlGroup { error })?;
         if population_presence {
-            return Ok(());
+            return Ok(graphics_lock);
         }
-        graphics_lock.clear_owner();
-        self.try_restore_lock(graphics_lock, &owner_name)
+        self.try_restore_lock(graphics_lock.clear_owner(), &owner_name)
     }
 
     fn try_restore_lock(
         &self,
-        graphics_lock: &mut GraphicsLock,
+        graphics_lock: GraphicsLock,
         former_owner: &ApplicationName,
-    ) -> Result<(), LockAdministrationError<PortsType>> {
+    ) -> Result<GraphicsLock, LockAdministrationError<PortsType>> {
+        let graphics_lock = match graphics_lock.passthrough_presence() {
+            PassthroughPresence::Presence => self.try_return_passthrough(graphics_lock)?,
+            PassthroughPresence::Absence => graphics_lock,
+        };
         let device_tree = self.lock_ports.device_tree();
-        if graphics_lock.passthrough_presence() {
-            self.try_enter_host()?;
-            let persistence_presence = graphics_lock.clear_passthrough();
-            for device_address in graphics_lock.device_addresses() {
-                device_tree
-                    .try_release_passthrough(device_address, persistence_presence)
-                    .map_err(|error| AdministrationError::DeviceTree { error })?;
-            }
-            self.try_extend_device_files(graphics_lock)?;
-        }
-        for console_user in graphics_lock.remove_console_users() {
+        for console_user in graphics_lock.console_users() {
             device_tree
-                .try_bind_console_user(&console_user)
+                .try_bind_console_user(console_user)
                 .map_err(|error| AdministrationError::DeviceTree { error })?;
         }
-        self.try_revoke_application(graphics_lock, former_owner)?;
+        self.try_revoke_application(&graphics_lock, former_owner)?;
         if let Some(default_owner) = graphics_lock.maybe_default_owner() {
-            self.try_permit_application(graphics_lock, default_owner)?;
+            self.try_permit_application(&graphics_lock, default_owner)?;
         }
-        Ok(())
+        Ok(graphics_lock.clear_console_users())
+    }
+
+    fn try_return_passthrough(
+        &self,
+        graphics_lock: GraphicsLock,
+    ) -> Result<GraphicsLock, LockAdministrationError<PortsType>> {
+        self.try_enter_host()?;
+        let device_tree = self.lock_ports.device_tree();
+        for device_address in graphics_lock.device_addresses() {
+            device_tree
+                .try_release_passthrough(device_address, graphics_lock.persistence_presence())
+                .map_err(|error| AdministrationError::DeviceTree { error })?;
+        }
+        self.try_extend_device_files(graphics_lock.clear_passthrough())
     }
 
     fn try_scan_users(
@@ -546,9 +582,9 @@ impl<PortsType: LockPorts> LockAdministration<PortsType> {
 
     fn try_update_device_files(
         &self,
-        graphics_lock: &mut GraphicsLock,
-    ) -> Result<(), LockAdministrationError<PortsType>> {
-        let mut device_files = self.try_scan_device_files(graphics_lock)?;
+        graphics_lock: GraphicsLock,
+    ) -> Result<GraphicsLock, LockAdministrationError<PortsType>> {
+        let mut device_files = self.try_scan_device_files(&graphics_lock)?;
         let device_tree = self.lock_ports.device_tree();
         let mut stale_files = Vec::new();
         for device_file in graphics_lock.device_files() {
@@ -564,18 +600,18 @@ impl<PortsType: LockPorts> LockAdministration<PortsType> {
         device_program
             .try_insert_device_files(graphics_lock.map_index(), &device_files)
             .map_err(|error| AdministrationError::DeviceProgram { error })?;
-        graphics_lock.replace_device_files(device_files);
         device_program
             .try_delete_device_files(&stale_files)
-            .map_err(|error| AdministrationError::DeviceProgram { error })
+            .map_err(|error| AdministrationError::DeviceProgram { error })?;
+        Ok(graphics_lock.replace_device_files(device_files))
     }
 
     fn try_extend_device_files(
         &self,
-        graphics_lock: &mut GraphicsLock,
-    ) -> Result<(), LockAdministrationError<PortsType>> {
+        graphics_lock: GraphicsLock,
+    ) -> Result<GraphicsLock, LockAdministrationError<PortsType>> {
         let mut device_files = Vec::from(graphics_lock.device_files());
-        for device_file in self.try_scan_device_files(graphics_lock)? {
+        for device_file in self.try_scan_device_files(&graphics_lock)? {
             if !device_files.contains(&device_file) {
                 device_files.push(device_file);
             }
@@ -584,8 +620,7 @@ impl<PortsType: LockPorts> LockAdministration<PortsType> {
             .device_program()
             .try_insert_device_files(graphics_lock.map_index(), &device_files)
             .map_err(|error| AdministrationError::DeviceProgram { error })?;
-        graphics_lock.replace_device_files(device_files);
-        Ok(())
+        Ok(graphics_lock.replace_device_files(device_files))
     }
 
     fn try_scan_device_files(
@@ -725,8 +760,8 @@ impl<PortsType: LockPorts> LockAdministration<PortsType> {
                 .map_or_else(|| String::from("nobody"), ApplicationName::to_string)
         };
         let passthrough_text = match graphics_lock.passthrough_presence() {
-            true => "on",
-            false => "off",
+            PassthroughPresence::Presence => "on",
+            PassthroughPresence::Absence => "off",
         };
         vec![
             format!("lock {}", graphics_lock.lock_name()),
@@ -747,8 +782,8 @@ impl<PortsType: LockPorts> LockAdministration<PortsType> {
                 "  default owner {}{}",
                 maybe_owner_text(graphics_lock.maybe_default_owner()),
                 match graphics_lock.yield_presence() {
-                    true => ", yielding",
-                    false => "",
+                    YieldPresence::Presence => ", yielding",
+                    YieldPresence::Absence => "",
                 }
             ),
             format!(
@@ -812,7 +847,7 @@ mod tests {
             pub(crate) stale_files: Vec<DeviceFile>,
             pub(crate) device_addresses: BTreeSet<DeviceAddress>,
             pub(crate) device_persistence: bool,
-            pub(crate) persistence_presence: Vec<bool>,
+            pub(crate) persistence_presence: Vec<PersistencePresence>,
             pub(crate) rejection_port: Option<&'static str>,
             pub(crate) pause_count: u32,
             pub(crate) former_owner: Option<(u32, String)>,
@@ -990,11 +1025,11 @@ mod tests {
             fn try_bind_passthrough(
                 &self,
                 device_address: &DeviceAddress,
-            ) -> Result<bool, FixtureError> {
+            ) -> Result<PersistencePresence, FixtureError> {
                 self.outcome_factory("tree")?;
                 let mut store = self.store.lock().unwrap();
                 store.device_addresses.insert(*device_address);
-                Ok(store.device_persistence)
+                Ok(PersistencePresence::from(store.device_persistence))
             }
 
             fn check_identity_presence(&self, device_file: &DeviceFile) -> bool {
@@ -1004,7 +1039,7 @@ mod tests {
             fn try_release_passthrough(
                 &self,
                 device_address: &DeviceAddress,
-                persistence_presence: bool,
+                persistence_presence: PersistencePresence,
             ) -> Result<(), FixtureError> {
                 self.outcome_factory("tree")?;
                 let mut store = self.store.lock().unwrap();
@@ -1181,7 +1216,10 @@ mod tests {
                         application_text,
                     ))
                     .unwrap();
-                    drop(graphics_lock.try_dismiss(&application_name));
+                    if let Ok(dismissal_lock) = graphics_lock.clone().try_dismiss(&application_name)
+                    {
+                        *graphics_lock = dismissal_lock;
+                    }
                 }
                 if let Some((pause_count, path_text)) = store.former_owner.clone()
                     && store.pause_count >= pause_count
@@ -1204,7 +1242,7 @@ mod tests {
             }
         }
 
-        impl<'lock> LockPorts for &'lock FixtureLockPorts {
+        impl LockPorts for &FixtureLockPorts {
             type DeviceProgram = FixtureLockPorts;
             type DeviceTree = FixtureLockPorts;
             type ControlGroup = FixtureLockPorts;
@@ -1512,7 +1550,10 @@ mod tests {
             Some("resolve")
         );
         assert!(graphics_lock.graphics_demands().is_empty());
-        assert_eq!(graphics_lock.console_users(), &[console_user.clone()]);
+        assert_eq!(
+            graphics_lock.console_users(),
+            std::slice::from_ref(&console_user)
+        );
         let host_identifier = fixture::host_identifier_factory(&fixture_lock_ports);
         let store = fixture_lock_ports.store.lock().unwrap();
         assert_eq!(
@@ -1520,7 +1561,10 @@ mod tests {
             BTreeSet::from([(0, host_identifier), (0, group_identifier)])
         );
         assert_eq!(store.moves, [(String::from("/baton/rtx3080/resolve"), 7)]);
-        assert_eq!(store.record_console_users, [console_user.clone()]);
+        assert_eq!(
+            store.record_console_users,
+            std::slice::from_ref(&console_user)
+        );
         drop(store);
         lock_administration
             .dispatch_command(fixture::release_factory("resolve"))
@@ -1668,8 +1712,8 @@ mod tests {
                 AcquisitionMode::default(),
             ))
             .unwrap();
-        let mut graphics_lock = fixture::graphics_lock_factory(&fixture_lock_ports);
-        graphics_lock
+        let recorded_lock = fixture::graphics_lock_factory(&fixture_lock_ports);
+        let graphics_lock = recorded_lock
             .try_record_demand(GraphicsDemand::from((
                 ApplicationName::try_from(String::from("desktop")).unwrap(),
                 9,
@@ -1823,7 +1867,7 @@ mod tests {
             graphics_lock.maybe_owner().map(ApplicationName::text),
             Some("winix")
         );
-        assert!(graphics_lock.yield_presence());
+        assert_eq!(graphics_lock.yield_presence(), YieldPresence::Presence);
         assert_eq!(fixture_lock_ports.store.lock().unwrap().displacement, [7]);
         assert!(
             LockAdministration::<&fixture::FixtureLockPorts>::compose_status_texts(&graphics_lock)
@@ -1910,8 +1954,14 @@ mod tests {
             .unwrap();
 
         let graphics_lock = fixture::graphics_lock_factory(&fixture_lock_ports);
-        assert!(graphics_lock.passthrough_presence());
-        assert!(graphics_lock.persistence_presence());
+        assert_eq!(
+            graphics_lock.passthrough_presence(),
+            PassthroughPresence::Presence
+        );
+        assert_eq!(
+            graphics_lock.persistence_presence(),
+            PersistencePresence::Presence
+        );
         let device_file = DeviceFile::from((DeviceKind::CharacterDevice, 511, 16));
         let device_files = [
             fixture::device_file_factory(1),
@@ -1934,7 +1984,10 @@ mod tests {
             .dispatch_command(fixture::release_factory("winix"))
             .unwrap();
         let graphics_lock = fixture::graphics_lock_factory(&fixture_lock_ports);
-        assert!(!graphics_lock.passthrough_presence());
+        assert_eq!(
+            graphics_lock.passthrough_presence(),
+            PassthroughPresence::Absence
+        );
         assert_eq!(graphics_lock.device_files(), &device_files);
         fixture_lock_ports.store.lock().unwrap().stale_files = vec![device_file];
         lock_administration.dispatch_command(Refresh).unwrap();
@@ -1962,7 +2015,7 @@ mod tests {
         );
         let store = fixture_lock_ports.store.lock().unwrap();
         assert!(store.device_addresses.is_empty());
-        assert_eq!(store.persistence_presence, [true]);
+        assert_eq!(store.persistence_presence, [PersistencePresence::Presence]);
         assert_eq!(
             Vec::from_iter(
                 store
@@ -1993,8 +2046,8 @@ mod tests {
             .get_mut("/baton/rtx3080/winix")
             .unwrap()
             .1 = false;
-        let mut graphics_lock = fixture::graphics_lock_factory(&fixture_lock_ports);
-        graphics_lock
+        let recorded_lock = fixture::graphics_lock_factory(&fixture_lock_ports);
+        let graphics_lock = recorded_lock
             .try_record_demand(GraphicsDemand::from((
                 ApplicationName::try_from(String::from("desktop")).unwrap(),
                 99,
@@ -2407,10 +2460,10 @@ mod tests {
             ),
             fixture::rejection_factory(
                 |fixture_lock_ports, _| {
-                    let mut graphics_lock = fixture::graphics_lock_factory(fixture_lock_ports);
+                    let recorded_lock = fixture::graphics_lock_factory(fixture_lock_ports);
                     let application_name = ApplicationName::try_from(String::from("desktop"))
                         .unwrap();
-                    graphics_lock
+                    let graphics_lock = recorded_lock
                         .try_record_demand(GraphicsDemand::from((application_name, 9)))
                         .unwrap();
                     let mut store = fixture_lock_ports.store.lock().unwrap();

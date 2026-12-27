@@ -6,7 +6,9 @@ use domain_driven_design_core::layer::{InfrastructureLayer, Layer};
 use lock_core_demand::GraphicsDemand;
 use lock_core_device_address::DeviceAddress;
 use lock_core_device_file::{DeviceFile, DeviceKind};
-use lock_core_graphics_lock::GraphicsLock;
+use lock_core_graphics_lock::{
+    DefaultPresence, GraphicsLock, PassthroughPresence, PersistencePresence, YieldPresence,
+};
 use lock_core_graphics_user::GraphicsUser;
 use lock_core_name::{ApplicationName, LockName};
 use serde::{Deserialize, Serialize};
@@ -43,15 +45,16 @@ pub(crate) struct DemandDocument {
 
 #[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
 pub(crate) enum UserDocument {
-    ProcessUser {
+    #[serde(rename = "ProcessUser")]
+    Process {
         process_identifier: u32,
         command_text: String,
         control_group_text: String,
     },
-    ConsoleUser {
-        console_index: u32,
-    },
-    FramebufferUser {
+    #[serde(rename = "ConsoleUser")]
+    Console { console_index: u32 },
+    #[serde(rename = "FramebufferUser")]
+    Framebuffer {
         device_text: String,
         driver_text: String,
     },
@@ -92,7 +95,7 @@ impl From<&GraphicsLock> for LockDocument {
                 graphics_lock.application_names().iter().map(name_text),
             ),
             maybe_default_owner: graphics_lock.maybe_default_owner().map(name_text),
-            yield_presence: graphics_lock.yield_presence(),
+            yield_presence: graphics_lock.yield_presence() == YieldPresence::Presence,
             maybe_owner: graphics_lock.maybe_owner().map(name_text),
             graphics_demands: Vec::from_iter(
                 graphics_lock
@@ -103,8 +106,10 @@ impl From<&GraphicsLock> for LockDocument {
             console_users: Vec::from_iter(
                 graphics_lock.console_users().iter().map(UserDocument::from),
             ),
-            passthrough_presence: graphics_lock.passthrough_presence(),
-            persistence_presence: graphics_lock.persistence_presence(),
+            passthrough_presence: graphics_lock.passthrough_presence()
+                == PassthroughPresence::Presence,
+            persistence_presence: graphics_lock.persistence_presence()
+                == PersistencePresence::Presence,
         }
     }
 }
@@ -135,16 +140,16 @@ impl From<&GraphicsUser> for UserDocument {
                 process_identifier,
                 command_text,
                 control_group_text,
-            } => Self::ProcessUser {
+            } => Self::Process {
                 process_identifier,
                 command_text,
                 control_group_text,
             },
-            GraphicsUser::ConsoleUser { console_index } => Self::ConsoleUser { console_index },
+            GraphicsUser::ConsoleUser { console_index } => Self::Console { console_index },
             GraphicsUser::FramebufferUser {
                 device_text,
                 driver_text,
-            } => Self::FramebufferUser {
+            } => Self::Framebuffer {
                 device_text,
                 driver_text,
             },
@@ -155,7 +160,7 @@ impl From<&GraphicsUser> for UserDocument {
 impl From<UserDocument> for GraphicsUser {
     fn from(user_document: UserDocument) -> Self {
         match user_document {
-            UserDocument::ProcessUser {
+            UserDocument::Process {
                 process_identifier,
                 command_text,
                 control_group_text,
@@ -164,8 +169,8 @@ impl From<UserDocument> for GraphicsUser {
                 command_text,
                 control_group_text,
             },
-            UserDocument::ConsoleUser { console_index } => Self::ConsoleUser { console_index },
-            UserDocument::FramebufferUser {
+            UserDocument::Console { console_index } => Self::ConsoleUser { console_index },
+            UserDocument::Framebuffer {
                 device_text,
                 driver_text,
             } => Self::FramebufferUser {
@@ -205,25 +210,32 @@ impl TryFrom<LockDocument> for GraphicsLock {
             persistence_presence,
         } = lock_document;
         let lock_name = LockName::try_from(lock_name).map_err(LockDocumentError::from)?;
-        let mut graphics_lock = GraphicsLock::from((lock_name, map_index));
-        device_addresses.into_iter().try_for_each(|address_text| {
-            DeviceAddress::try_from(address_text)
-                .map_err(LockDocumentError::from)
-                .and_then(|device_address| {
-                    graphics_lock
-                        .try_add_device(device_address)
-                        .map_err(LockDocumentError::from)
-                })
-        })?;
-        graphics_lock.replace_device_files(Vec::from_iter(
+        let device_files = Vec::from_iter(
             device_files
                 .into_iter()
                 .map(LockDocument::compose_device_file),
-        ));
-        application_names
+        );
+        let enclosed_lock = device_addresses
             .into_iter()
-            .try_for_each(|application_text| {
-                let default_presence = maybe_default_owner.as_ref() == Some(&application_text);
+            .try_fold(
+                GraphicsLock::from((lock_name, map_index)),
+                |graphics_lock, address_text| {
+                    DeviceAddress::try_from(address_text)
+                        .map_err(LockDocumentError::from)
+                        .and_then(|device_address| {
+                            graphics_lock
+                                .try_add_device(device_address)
+                                .map_err(LockDocumentError::from)
+                        })
+                },
+            )?
+            .replace_device_files(device_files);
+        let admitted_lock = application_names
+            .into_iter()
+            .try_fold(enclosed_lock, |graphics_lock, application_text| {
+                let default_presence = DefaultPresence::from(
+                    maybe_default_owner.as_ref() == Some(&application_text),
+                );
                 ApplicationName::try_from(application_text)
                     .map_err(LockDocumentError::from)
                     .and_then(|application_name| {
@@ -231,11 +243,11 @@ impl TryFrom<LockDocument> for GraphicsLock {
                             .try_admit(application_name, default_presence)
                             .map_err(LockDocumentError::from)
                     })
-            })?;
-        graphics_lock.record_yield_presence(yield_presence);
-        graphics_demands
-            .into_iter()
-            .try_for_each(|demand_document| {
+            })?
+            .record_yield_presence(YieldPresence::from(yield_presence));
+        let demand_lock = graphics_demands.into_iter().try_fold(
+            admitted_lock,
+            |graphics_lock, demand_document| {
                 ApplicationName::try_from(demand_document.application_name)
                     .map_err(LockDocumentError::from)
                     .and_then(|application_name| {
@@ -247,22 +259,26 @@ impl TryFrom<LockDocument> for GraphicsLock {
                             .try_record_demand(graphics_demand)
                             .map_err(LockDocumentError::from)
                     })
-            })?;
-        maybe_owner.map_or(Ok(()), |owner_text| {
-            ApplicationName::try_from(owner_text)
+            },
+        )?;
+        let console_users = Vec::from_iter(console_users.into_iter().map(GraphicsUser::from));
+        let graphics_lock = match maybe_owner {
+            Some(owner_text) => ApplicationName::try_from(owner_text)
                 .map_err(LockDocumentError::from)
                 .and_then(|owner_name| {
-                    graphics_lock
+                    demand_lock
                         .try_recover_owner(owner_name)
                         .map_err(LockDocumentError::from)
-                })
-        })?;
-        graphics_lock.record_console_users(Vec::from_iter(
-            console_users.into_iter().map(GraphicsUser::from),
-        ));
-        if passthrough_presence {
-            graphics_lock.record_passthrough(persistence_presence);
+                }),
+            None => Ok(demand_lock),
+        }?
+        .record_console_users(console_users);
+        match PassthroughPresence::from(passthrough_presence) {
+            PassthroughPresence::Presence => {
+                Ok(graphics_lock
+                    .record_passthrough(PersistencePresence::from(persistence_presence)))
+            }
+            PassthroughPresence::Absence => Ok(graphics_lock),
         }
-        Ok(graphics_lock)
     }
 }

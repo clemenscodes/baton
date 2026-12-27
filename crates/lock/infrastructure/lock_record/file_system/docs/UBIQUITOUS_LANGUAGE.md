@@ -3,15 +3,20 @@
 | Word | What it means |
 |---|---|
 | Address Error | The error of a text that is no device address, as the core reports it. |
+| Admitted Lock | A lock with the eligible applications of its document. |
 | Compose Device File | To turn the record of a device file into a device file. |
 | Compose Input Error | To turn an error of a read into an error of the record. |
 | Configuration | The record configuration of the adapter. |
+| Console | A virtual console of the kernel, as a document states it. |
 | Demand Document | A demand as the record of its lock contains it. |
+| Demand Lock | A lock with the queue of demands of its document. |
 | Document | The error of a record that contains no lock. |
+| Enclosed Lock | A lock with the devices and the device files of its document. |
 | Entries | The entries of the record directory. |
 | Entry | An entry of the record directory. |
 | Extension | The extension of the path of an entry of the record directory. |
 | File Document | A device file as the record of its lock contains it. |
+| Framebuffer | A framebuffer of the firmware, as a document states it. |
 | Graphics Locks | The locks of every record. |
 | Input | The error of a read of a record. |
 | Lease File | The open file the record lease locks with flock. |
@@ -25,6 +30,7 @@
 | Lock Record Port | The port LockRecord as the adapter imports it. |
 | Output | The error of a write of a record. |
 | Path | The path of a file of the records. |
+| Process | A process that uses a GPU, as a document states it. |
 | Record Configuration | The directory of the records of the locks. |
 | Record Directory | The directory of the records of the locks, /run/baton unless an option names another. |
 | Record Extension | The extension json of a record. |

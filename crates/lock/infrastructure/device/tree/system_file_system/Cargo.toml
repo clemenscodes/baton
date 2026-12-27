@@ -16,6 +16,7 @@ domain_driven_design_core.workspace = true
 lock_application.workspace = true
 lock_core_device_address.workspace = true
 lock_core_device_file.workspace = true
+lock_core_graphics_lock.workspace = true
 lock_core_graphics_user.workspace = true
 process_core_invocation.workspace = true
 

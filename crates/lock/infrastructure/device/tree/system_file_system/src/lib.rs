@@ -10,6 +10,7 @@ use domain_driven_design_core::port::{DrivenPort, Port};
 use lock_application::device::tree::DeviceTree as DeviceTreePort;
 use lock_core_device_address::DeviceAddress;
 use lock_core_device_file::{DeviceFile, DeviceKind};
+use lock_core_graphics_lock::PersistencePresence;
 use lock_core_graphics_user::GraphicsUser;
 use process_core_invocation::{Completion, Invocation, Spawner, Stream};
 use std::ffi::OsString;
@@ -194,17 +195,17 @@ impl<SpawnerType: Spawner> DeviceTreePort for DeviceTree<SpawnerType> {
     fn try_bind_passthrough(
         &self,
         device_address: &DeviceAddress,
-    ) -> Result<bool, DeviceTreeError> {
+    ) -> Result<PersistencePresence, DeviceTreeError> {
         let address_text = device_address.to_string();
         let function_texts = self.try_read_group_functions(device_address)?;
         let vfio_presence = function_texts
             .iter()
             .all(|function_text| self.check_driver(function_text, Self::VFIO_DRIVER));
         if vfio_presence {
-            return Ok(false);
+            return Ok(PersistencePresence::Absence);
         }
         let nvidia_presence = self.check_driver(&address_text, Self::NVIDIA_DRIVER);
-        let mut persistence_presence = false;
+        let mut persistence_presence = PersistencePresence::Absence;
         if nvidia_presence {
             let query_texts = [
                 "-i",
@@ -213,8 +214,10 @@ impl<SpawnerType: Spawner> DeviceTreePort for DeviceTree<SpawnerType> {
                 "--format=csv,noheader",
             ];
             let query_output = self.try_spawn_persistence(&query_texts)?;
-            persistence_presence = query_output.trim() == Self::PERSISTENCE_ANSWER;
-            if persistence_presence {
+            persistence_presence = PersistencePresence::from(
+                query_output.trim() == Self::PERSISTENCE_ANSWER,
+            );
+            if persistence_presence == PersistencePresence::Presence {
                 self.try_spawn_persistence(&["-i", address_text.as_str(), "-pm", "0"])?;
             }
             let drain_outcome = self.try_spawn_persistence(&[
@@ -225,8 +228,14 @@ impl<SpawnerType: Spawner> DeviceTreePort for DeviceTree<SpawnerType> {
                 "1",
             ]);
             if let Err(error) = drain_outcome {
-                self.restore_nvidia(&address_text, persistence_presence);
-                return Err(error);
+                let restoration_errors = self.restore_nvidia(&address_text, persistence_presence);
+                return match restoration_errors.is_empty() {
+                    true => Err(error),
+                    false => Err(DeviceTreeError::Restoration {
+                        error: Box::new(error),
+                        restoration_errors,
+                    }),
+                };
             }
         }
         for function_text in &function_texts {
@@ -248,7 +257,7 @@ impl<SpawnerType: Spawner> DeviceTreePort for DeviceTree<SpawnerType> {
     fn try_release_passthrough(
         &self,
         device_address: &DeviceAddress,
-        persistence_presence: bool,
+        persistence_presence: PersistencePresence,
     ) -> Result<(), DeviceTreeError> {
         let address_text = device_address.to_string();
         for function_text in self.try_read_group_functions(device_address)? {
@@ -256,7 +265,7 @@ impl<SpawnerType: Spawner> DeviceTreePort for DeviceTree<SpawnerType> {
                 self.try_return_function(&function_text)?;
             }
         }
-        if persistence_presence {
+        if persistence_presence == PersistencePresence::Presence {
             self.try_spawn_persistence(&["-i", address_text.as_str(), "-pm", "1"])?;
         }
         Ok(())
@@ -504,11 +513,23 @@ impl<SpawnerType: Spawner> DeviceTree<SpawnerType> {
         self.try_write_within_deadline(&probe_path, function_text)
     }
 
-    fn restore_nvidia(&self, address_text: &str, persistence_presence: bool) {
-        drop(self.try_spawn_persistence(&["drain", "-p", address_text, "-m", "0"]));
-        if persistence_presence {
-            drop(self.try_spawn_persistence(&["-i", address_text, "-pm", "1"]));
-        }
+    fn restore_nvidia(
+        &self,
+        address_text: &str,
+        persistence_presence: PersistencePresence,
+    ) -> Vec<DeviceTreeError> {
+        let drain_outcome = self.try_spawn_persistence(&["drain", "-p", address_text, "-m", "0"]);
+        let persistence_outcome = match persistence_presence {
+            PersistencePresence::Presence => {
+                self.try_spawn_persistence(&["-i", address_text, "-pm", "1"])
+            }
+            PersistencePresence::Absence => Ok(String::new()),
+        };
+        Vec::from_iter(
+            [drain_outcome, persistence_outcome]
+                .into_iter()
+                .filter_map(Result::err),
+        )
     }
 
     fn try_write_within_deadline(&self, path: &Path, text: &str) -> Result<(), DeviceTreeError> {
@@ -1050,7 +1071,7 @@ mod tests {
             .unwrap();
 
         receiver.join().unwrap();
-        assert!(persistence_presence);
+        assert_eq!(persistence_presence, PersistencePresence::Presence);
         let command_texts = Vec::from_iter(
             device_tree
                 .spawner
@@ -1071,9 +1092,12 @@ mod tests {
         assert_eq!(fs::read_to_string(&override_path).unwrap(), "vfio-pci");
         let vfio_presence = device_tree
             .try_bind_passthrough(&fixture::device_address_factory("0000:03:00.0"));
-        assert!(!vfio_presence.unwrap());
+        assert_eq!(vfio_presence.unwrap(), PersistencePresence::Absence);
         device_tree
-            .try_release_passthrough(&fixture::device_address_factory("0000:03:00.0"), true)
+            .try_release_passthrough(
+                &fixture::device_address_factory("0000:03:00.0"),
+                PersistencePresence::Presence,
+            )
             .unwrap();
         assert_eq!(fs::read_to_string(&override_path).unwrap(), "\n");
         assert_eq!(
@@ -1110,10 +1134,13 @@ mod tests {
             .unwrap();
 
         receiver.join().unwrap();
-        assert!(!persistence_presence);
+        assert_eq!(persistence_presence, PersistencePresence::Absence);
         assert_eq!(device_tree.spawner.invocations().len(), 2);
         device_tree
-            .try_release_passthrough(&fixture::device_address_factory("0000:03:00.0"), false)
+            .try_release_passthrough(
+                &fixture::device_address_factory("0000:03:00.0"),
+                PersistencePresence::Absence,
+            )
             .unwrap();
         assert_eq!(device_tree.spawner.invocations().len(), 2);
         fs::remove_dir_all(system_directory).unwrap();
@@ -1181,6 +1208,24 @@ mod tests {
         assert_eq!(device_tree.spawner.invocations().len(), 3);
         let device_tree = fixture::device_tree_factory(
             &system_directory,
+            vec![
+                fixture::output_factory("Enabled\n"),
+                fixture::output_factory(""),
+                None,
+                None,
+                None,
+            ],
+            Duration::from_secs(1),
+        );
+        let outcome = device_tree
+            .try_bind_passthrough(&fixture::device_address_factory("0000:03:00.0"));
+        assert!(matches!(
+            outcome,
+            Err(DeviceTreeError::Restoration { restoration_errors, .. })
+                if restoration_errors.len() == 2
+        ));
+        let device_tree = fixture::device_tree_factory(
+            &system_directory,
             vec![fixture::output_factory("Enabled\n"), None],
             Duration::from_secs(1),
         );
@@ -1218,8 +1263,10 @@ mod tests {
             "0x060400\n",
         )
         .unwrap();
-        let drain_outcome = device_tree
-            .try_release_passthrough(&fixture::device_address_factory("0000:03:00.0"), false);
+        let drain_outcome = device_tree.try_release_passthrough(
+            &fixture::device_address_factory("0000:03:00.0"),
+            PersistencePresence::Absence,
+        );
 
         assert_eq!(
             outcome.unwrap_err().to_string(),
@@ -1319,8 +1366,10 @@ mod tests {
             Duration::from_secs(1),
         );
 
-        let outcome = device_tree
-            .try_release_passthrough(&fixture::device_address_factory("0000:03:00.0"), false);
+        let outcome = device_tree.try_release_passthrough(
+            &fixture::device_address_factory("0000:03:00.0"),
+            PersistencePresence::Absence,
+        );
 
         assert!(matches!(outcome, Err(DeviceTreeError::Output { .. })));
         fs::remove_dir_all(system_directory).unwrap();
@@ -1367,8 +1416,10 @@ mod tests {
             Duration::from_secs(1),
         );
 
-        let outcome = device_tree
-            .try_release_passthrough(&fixture::device_address_factory("0000:03:00.0"), true);
+        let outcome = device_tree.try_release_passthrough(
+            &fixture::device_address_factory("0000:03:00.0"),
+            PersistencePresence::Presence,
+        );
 
         assert!(matches!(
             outcome,
@@ -1413,8 +1464,10 @@ mod tests {
             Vec::new(),
             Duration::from_secs(1),
         );
-        let release_outcome = device_tree
-            .try_release_passthrough(&fixture::device_address_factory("0000:03:00.0"), false);
+        let release_outcome = device_tree.try_release_passthrough(
+            &fixture::device_address_factory("0000:03:00.0"),
+            PersistencePresence::Absence,
+        );
 
         assert!(
             outcome

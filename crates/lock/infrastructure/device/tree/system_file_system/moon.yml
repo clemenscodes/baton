@@ -10,6 +10,7 @@ dependsOn:
   - 'lock_application'
   - 'lock_core_device_address'
   - 'lock_core_device_file'
+  - 'lock_core_graphics_lock'
   - 'lock_core_graphics_user'
   - 'process_core_invocation'
   - id: 'process_infrastructure_spawner_transcript'

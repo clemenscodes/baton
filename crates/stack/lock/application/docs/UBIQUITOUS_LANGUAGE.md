@@ -71,6 +71,7 @@
 | Permission Presence | Whether the dismissed application is the one the device program permits. |
 | Permitted Application | The application the device program permits for a lock. |
 | Population Presence | Whether a cgroup holds a process. |
+| Presence | Whether the store of a test holds the program of the lock. |
 | Program | The device program at the root of the unified hierarchy. |
 | Program Runner | The driven port that runs the program of a guard run as a child and waits for its end. |
 | Program Texts | The program of a guard run and its arguments. |

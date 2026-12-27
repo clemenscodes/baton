@@ -22,6 +22,11 @@ impl StackLockApplicationContext {
             TermText::new(spelling, definition)
         },
         {
+            let spelling: &[&str] = &["Presence"];
+            let definition = "Whether the store of a test holds the program of the lock.";
+            TermText::new(spelling, definition)
+        },
+        {
             let spelling: &[&str] = &["Wait"];
             let definition = "The step of an acquisition that waits for the users it names.";
             TermText::new(spelling, definition)

@@ -20,9 +20,10 @@
   fills a driven port without being one does not compile. `ReadModel`,
   `Projection`, `Port`, `DrivingPort`, `Repository`, `SynchronousRepository`, `EventBus`, `EventStore`,
   `WorkUnit` and the strategic traits pin no layer. The types of the crate state their layer as
-  well: `CandidateDecision`, `Addition`, `AggregatePresence`, `OutcomePresence`, `Identities`, `Aggregates`, `Events`,
-  `Conjunction`, `Disjunction` and `Negation` belong to the domain, and `Change`, `Dispatch` and
-  `service::Error` to the application.
+  well: `CandidateDecision`, `Addition`, `Identities`, `Aggregates`, `Events`,
+  `Conjunction`, `Disjunction`, `Negation` and `repository::Error` belong to the domain, and
+  `Change` and `Dispatch` to the application. `CandidateDecision`, `Addition`,
+  `Identities`, `Aggregates` and `Events` are value objects.
 
 None of this enforces the rule of dependencies, that an inner layer never names an outer one.
 Only the graph of the crates does that, by leaving the dependency out. The traits label the

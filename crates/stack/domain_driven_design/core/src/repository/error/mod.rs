@@ -1,9 +1,9 @@
-use crate::layer::ApplicationLayer;
+use crate::layer::DomainLayer;
 use crate::layer::Layer;
-use std::fmt::Debug;
-use std::fmt::Display;
-use std::fmt::Formatter;
-use std::fmt::Result as FormatResult;
+use core::fmt::Debug;
+use core::fmt::Display;
+use core::fmt::Formatter;
+use core::fmt::Result as FormatResult;
 
 #[derive(Clone, Debug, PartialEq, Eq, Hash, PartialOrd, Ord, Copy)]
 pub enum Error<Identity, RepositoryError> {
@@ -18,7 +18,7 @@ impl<Identity, RepositoryError> From<RepositoryError> for Error<Identity, Reposi
 }
 
 impl<Identity, RepositoryError> Layer for Error<Identity, RepositoryError> {
-    type Layer = ApplicationLayer;
+    type Layer = DomainLayer;
 }
 
 impl<Identity, RepositoryError> Display for Error<Identity, RepositoryError>
@@ -41,7 +41,7 @@ where
     }
 }
 
-impl<Identity, RepositoryError> std::error::Error for Error<Identity, RepositoryError>
+impl<Identity, RepositoryError> core::error::Error for Error<Identity, RepositoryError>
 where
     Identity: Debug + Display,
     RepositoryError: Debug + Display,
@@ -51,6 +51,7 @@ where
 #[cfg(test)]
 mod tests {
     use super::*;
+    use alloc::string::ToString;
 
     #[test]
     fn an_absence_names_the_identity_the_repository_does_not_keep() {
@@ -64,7 +65,7 @@ mod tests {
     }
 
     #[test]
-    fn an_error_of_the_repository_shows_the_error_it_carries() {
+    fn a_repository_error_shows_the_error_it_contains() {
         let repository_error = "the disk is full";
         let error: Error<u32, &str> = Error::Repository {
             error: repository_error,
@@ -77,7 +78,7 @@ mod tests {
     }
 
     #[test]
-    fn the_error_of_a_repository_converts_into_a_service_error_that_is_an_error() {
+    fn a_repository_error_converts_into_a_service_error_that_is_an_error() {
         let repository_error = "the disk is full";
 
         let error: Error<u32, &str> = Error::from(repository_error);

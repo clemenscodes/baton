@@ -22,6 +22,11 @@ impl StackLockAdapterProgramRunnerSpawnerContext {
             TermText::new(spelling, definition)
         },
         {
+            let spelling: &[&str] = &["Presence"];
+            let definition = "The signal presence of a signal the trap caught.";
+            TermText::new(spelling, definition)
+        },
+        {
             let spelling: &[&str] = &["Program", "Runner"];
             let definition = "The adapter of the port ProgramRunner, which runs the program of a guard run through a spawner, forwards a trapped signal of an end to it as a request to end, and answers its exit code.";
             TermText::new(spelling, definition)

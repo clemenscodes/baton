@@ -1,6 +1,6 @@
 use crate::layer::ApplicationLayer;
 use crate::layer::Layer;
-use std::future::Future;
+use core::future::Future;
 
 pub trait LocalCommandHandler<CommandType>: Layer<Layer = ApplicationLayer> {
     type Outcome;

@@ -1,7 +1,7 @@
 use crate::domain::DomainEvent;
 use crate::layer::ApplicationLayer;
 use crate::layer::Layer;
-use std::future::Future;
+use core::future::Future;
 
 pub trait EventHandler<Event: DomainEvent>: Layer<Layer = ApplicationLayer> {
     type Outcome;

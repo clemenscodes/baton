@@ -98,6 +98,7 @@
 | Persistence Answer | The answer Enabled of nvidia-smi for a GPU in the persistence mode. |
 | Persistence Program | The program of the persistence mode and the drain of an NVIDIA GPU, nvidia-smi unless an option names another. |
 | Platform Directory | The directory sys/bus/platform/drivers of the drivers of the framebuffers of the firmware. |
+| Presence | The device files a test expects the tree of the system to list. |
 | Probe File | The file sys/bus/pci/drivers_probe that lets the kernel find a driver for a device again. |
 | Probe Path | The file drivers_probe of the PCI bus. |
 | Read Names | To read the names in a directory, or nothing where it cannot be read. |

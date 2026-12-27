@@ -1,5 +1,5 @@
 use crate::layer::DomainLayer;
 use crate::layer::Layer;
-use std::fmt::Debug;
+use core::fmt::Debug;
 
 pub trait DomainEvent: Debug + Layer<Layer = DomainLayer> {}

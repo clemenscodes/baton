@@ -12,6 +12,7 @@ so does a row that names an output that is gone. The flake builds for the one sy
 | `book` | check | the books of the crates |
 | `comment` | check | the comments of Nix, shell and Rust |
 | `commit_gate` | package | the program the commit message hook runs, it refuses a message that is not a conventional commit or that carries a trailer |
+| `compilation-web_assembly-stack_domain_driven_design_core` | check | the crate `stack_domain_driven_design_core`, checked for `wasm32v1-none` |
 | `coverage` | package | the program `tool_coverage` of `crates/gates/coverage/command_line` |
 | `coverage-gates_coverage_adapter_file_system` | check | the regions of the crate `gates_coverage_adapter_file_system` no test reaches |
 | `coverage-gates_coverage_adapter_java_script_object_notation` | check | the regions of the crate `gates_coverage_adapter_java_script_object_notation` no test reaches |

@@ -4,6 +4,7 @@ use ::gates_vocabulary_language_core_language::TermText;
 use ::gates_vocabulary_language_core_languages::Error;
 use ::gates_vocabulary_language_core_languages::contexts::Context;
 use ::stack_domain_driven_design_core::layer::{DomainLayer, Layer};
+use ::stack_domain_driven_design_core::value_object::ValueObject;
 
 #[derive(Clone, Debug, PartialEq, Eq, Hash, PartialOrd, Ord, Copy, Default)]
 pub(crate) struct StackDomainDrivenDesignCoreContext;
@@ -11,6 +12,8 @@ pub(crate) struct StackDomainDrivenDesignCoreContext;
 impl Layer for StackDomainDrivenDesignCoreContext {
     type Layer = DomainLayer;
 }
+
+impl ValueObject for StackDomainDrivenDesignCoreContext {}
 
 impl StackDomainDrivenDesignCoreContext {
     const DIRECTORY_NAME: &'static str = "stack/domain_driven_design/core";
@@ -23,7 +26,7 @@ impl StackDomainDrivenDesignCoreContext {
         },
         {
             let spelling: &[&str] = &["Domain"];
-            let definition = "The part of the world a model describes, the layer that holds that model and nothing else, and the module of the domain event and the domain service.";
+            let definition = "The part of the world a model describes, the layer that contains that model and nothing else, and the module of the domain event and the domain service.";
             TermText::new(spelling, definition)
         },
         {
@@ -103,7 +106,7 @@ impl StackDomainDrivenDesignCoreContext {
         },
         {
             let spelling: &[&str] = &["Value", "Object"];
-            let definition = "A domain object its values alone define, which is cloned and compared as a whole.";
+            let definition = "A domain object its values alone define, which is cloned and compared with all of its values.";
             TermText::new(spelling, definition)
         },
         {
@@ -128,7 +131,7 @@ impl StackDomainDrivenDesignCoreContext {
         },
         {
             let spelling: &[&str] = &["Aggregate", "Root"];
-            let definition = "The entity through which an aggregate is reached, read, changed and saved as a whole.";
+            let definition = "The entity through which an aggregate is reached, read, changed and saved together with every entity of the aggregate.";
             TermText::new(spelling, definition)
         },
         {
@@ -143,7 +146,7 @@ impl StackDomainDrivenDesignCoreContext {
         },
         {
             let spelling: &[&str] = &["Bounded", "Context"];
-            let definition = "The boundary within which one model and its language hold.";
+            let definition = "The boundary within which one model and its language apply.";
             TermText::new(spelling, definition)
         },
         {
@@ -163,7 +166,7 @@ impl StackDomainDrivenDesignCoreContext {
         },
         {
             let spelling: &[&str] = &["Change", "Aggregate"];
-            let definition = "To change an aggregate by a command, which yields its change, and to change the aggregate of the identity of a dispatch in a repository by the command of the dispatch, read, changed and saved in one step no other call of the repository comes between, which responds with the outcome presence.";
+            let definition = "To change an aggregate by a command, which yields its change, and to change the aggregate of the identity of a dispatch in a repository by the command of the dispatch, read, changed and saved in one step no other call of the repository comes between, which responds with the outcome of the command, or fails with an absence where the repository keeps no aggregate under the identity.";
             TermText::new(spelling, definition)
         },
         {
@@ -283,7 +286,7 @@ impl StackDomainDrivenDesignCoreContext {
         },
         {
             let spelling: &[&str] = &["Read", "Model"];
-            let definition = "A model shaped for reading, computed from the state or the events of the domain.";
+            let definition = "A model laid out for the questions of a query, computed from the state or the events of the domain.";
             TermText::new(spelling, definition)
         },
         {
@@ -323,27 +326,12 @@ impl StackDomainDrivenDesignCoreContext {
         },
         {
             let spelling: &[&str] = &["Repository"];
-            let definition = "The trait through which aggregates are read, added, saved, changed by a command and deleted by their identity, and the error of a dispatch that fails in the repository.";
-            TermText::new(spelling, definition)
-        },
-        {
-            let spelling: &[&str] = &["Stored", "Aggregate"];
-            let definition = "The aggregate a repository keeps under an identity, if it keeps one.";
-            TermText::new(spelling, definition)
-        },
-        {
-            let spelling: &[&str] = &["Aggregate", "Presence"];
-            let definition = "The response of a repository to a read or a deletion of the aggregate of an identity, a presence or an absence, converted from the stored aggregate of that identity.";
-            TermText::new(spelling, definition)
-        },
-        {
-            let spelling: &[&str] = &["Presence"];
-            let definition = "The aggregate presence of an identity the repository keeps an aggregate under, which holds that aggregate, and the outcome presence of a dispatch to such an identity, which holds the outcome of its command.";
+            let definition = "The trait through which aggregates are read, added, saved, changed by a command and deleted by their identity, and the error of the implementation of a repository inside the error of the repository.";
             TermText::new(spelling, definition)
         },
         {
             let spelling: &[&str] = &["Read", "Aggregate"];
-            let definition = "To fetch the aggregate presence of an identity from a repository, a presence that holds its aggregate where the repository keeps one, and an absence where it keeps none.";
+            let definition = "To fetch the aggregate of an identity from a repository, which fails with an absence where the repository keeps none.";
             TermText::new(spelling, definition)
         },
         {
@@ -372,18 +360,13 @@ impl StackDomainDrivenDesignCoreContext {
             TermText::new(spelling, definition)
         },
         {
-            let spelling: &[&str] = &["Outcome", "Presence"];
-            let definition = "The response of a repository to a dispatch it changes an aggregate by, a presence that holds the outcome of the command of the dispatch, or an absence where the repository keeps no aggregate under the identity of the dispatch.";
-            TermText::new(spelling, definition)
-        },
-        {
             let spelling: &[&str] = &["Save", "Aggregate"];
-            let definition = "To keep an aggregate in a repository under its identity, in place of whatever aggregate the repository kept under it.";
+            let definition = "To keep an aggregate in a repository under its identity, instead of whatever aggregate the repository kept under it.";
             TermText::new(spelling, definition)
         },
         {
             let spelling: &[&str] = &["Delete", "Aggregate"];
-            let definition = "To remove the aggregate of an identity from a repository, which responds with the aggregate presence the identity had, a presence that holds the aggregate it removed, or an absence where it kept none.";
+            let definition = "To remove the aggregate of an identity from a repository, which responds with the aggregate it removed, or fails with an absence where it kept none.";
             TermText::new(spelling, definition)
         },
         {
@@ -448,7 +431,7 @@ impl StackDomainDrivenDesignCoreContext {
         },
         {
             let spelling: &[&str] = &["Dispatch", "Command"];
-            let definition = "To carry a command to what it changes and return its outcome, as a command handler does, and as a service does with a dispatch, by handing the dispatch to its repository, which changes the aggregate of its identity by its command in one step.";
+            let definition = "To deliver a command to what it changes and return its outcome, as a command handler does, and as a service does with a dispatch, by handing the dispatch to its repository, which changes the aggregate of its identity by its command in one step.";
             TermText::new(spelling, definition)
         },
         {
@@ -458,12 +441,12 @@ impl StackDomainDrivenDesignCoreContext {
         },
         {
             let spelling: &[&str] = &["Error"];
-            let definition = "An error: a dispatch returns it as an absence or as the error of its repository, and a repository, an event bus, an event store and a work unit name theirs in their associated type.";
+            let definition = "An error: the error of a repository, an absence or the error of its implementation, which a read, a change, a deletion and a dispatch return, and the error a repository, an event bus, an event store and a work unit name in their associated type.";
             TermText::new(spelling, definition)
         },
         {
             let spelling: &[&str] = &["Absence"];
-            let definition = "The aggregate presence of an identity the repository keeps no aggregate under, the outcome presence of a dispatch to such an identity, and the error of a dispatch to such an identity.";
+            let definition = "The error of a read, a change, a deletion or a dispatch of an identity the repository keeps no aggregate under, which names that identity.";
             TermText::new(spelling, definition)
         },
         {
@@ -473,7 +456,7 @@ impl StackDomainDrivenDesignCoreContext {
         },
         {
             let spelling: &[&str] = &["Commit", "Changes"];
-            let definition = "To make every change of a work unit hold at once.";
+            let definition = "To make every change of a work unit take effect at once.";
             TermText::new(spelling, definition)
         },
         {
@@ -493,7 +476,7 @@ impl StackDomainDrivenDesignCoreContext {
         },
         {
             let spelling: &[&str] = &["Candidate", "Decision"];
-            let definition = "The decision of a specification about a candidate, an acceptance or a rejection; two candidate decisions combine by `&` and by `|`, and `!` turns one around.";
+            let definition = "The decision of a specification about a candidate, an acceptance or a rejection. Two candidate decisions combine by `&` and by `|`, and `!` turns one around.";
             TermText::new(spelling, definition)
         },
         {
@@ -587,7 +570,7 @@ mod tests {
     use super::*;
 
     #[test]
-    fn every_definition_of_the_domain_driven_design_context_is_a_term() {
+    fn every_definition_in_the_stack_domain_driven_design_core_context_is_a_term() {
         let stack_domain_driven_design_context = StackDomainDrivenDesignCoreContext;
 
         let context = Context::try_from(stack_domain_driven_design_context);

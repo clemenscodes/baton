@@ -1,6 +1,8 @@
 use crate::layer::DomainLayer;
 use crate::layer::Layer;
-use std::vec::IntoIter;
+use crate::value_object::ValueObject;
+use alloc::vec::IntoIter;
+use alloc::vec::Vec;
 
 #[derive(Clone, Debug, PartialEq, Eq, Hash, PartialOrd, Ord)]
 pub struct Events<Event> {
@@ -35,17 +37,20 @@ impl<Event> Layer for Events<Event> {
     type Layer = DomainLayer;
 }
 
+impl<Event> ValueObject for Events<Event> where Events<Event>: Clone + Eq {}
+
 #[cfg(test)]
 mod tests {
     use super::*;
 
     #[test]
     fn events_yield_the_sequence_they_are_collected_from_in_its_order() {
-        let expectation: [u32; 2] = [3, 5];
-        let events = Events::from_iter(expectation);
+        let domain_event_sequence: [u32; 2] = [3, 5];
+        let events = Events::from_iter(domain_event_sequence);
 
         let event_sequence = Vec::from_iter(events);
 
+        let expectation: [u32; 2] = [3, 5];
         assert_eq!(event_sequence, expectation);
     }
 

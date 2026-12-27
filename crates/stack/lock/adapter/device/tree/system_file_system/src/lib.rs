@@ -1147,7 +1147,7 @@ mod tests {
         let device_tree = fixture::device_tree_factory(
             &system_directory,
             vec![fixture::output_factory("Disabled\n")],
-            Duration::from_millis(30),
+            Duration::from_secs(1),
         );
         fs::remove_file(system_directory.join("sys/bus/pci/devices/0000:03:00.0/driver")).unwrap();
 

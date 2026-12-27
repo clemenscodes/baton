@@ -1,5 +1,5 @@
 use crate::domain::DomainEvent;
-use std::future::Future;
+use core::future::Future;
 
 pub trait EventBus<Event: DomainEvent> {
     type Error;

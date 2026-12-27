@@ -24,20 +24,21 @@ impl RunningProgram for ChildProgram {
     }
 
     fn try_request_end(&mut self) -> io::Result<()> {
-        let maybe_status = self.child.try_wait()?;
-        match maybe_status {
+        let status_outcome = self.child.try_wait();
+        status_outcome.and_then(|maybe_status| match maybe_status {
             Some(_) => Ok(()),
             None => Self::try_send_termination(&self.child),
-        }
+        })
     }
 
     fn try_poll_completion(&mut self) -> io::Result<Option<Completion>> {
-        let maybe_status = self.child.try_wait()?;
-        let maybe_completion = maybe_status.map(|exit_status| {
-            let output = Vec::new();
-            Self::compose_status_completion(exit_status, output)
-        });
-        Ok(maybe_completion)
+        let status_outcome = self.child.try_wait();
+        status_outcome.map(|maybe_status| {
+            maybe_status.map(|exit_status| {
+                let output = Vec::new();
+                Self::compose_status_completion(exit_status, output)
+            })
+        })
     }
 }
 

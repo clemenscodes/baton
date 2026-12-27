@@ -35,24 +35,26 @@ mod tests {
     use super::*;
 
     #[test]
-    fn a_dispatch_keeps_the_identity_it_is_made_of() {
+    fn a_dispatch_keeps_the_identity_it_is_made_from() {
         let identity: u32 = 4;
         let command = "raise the counter";
         let dispatch = Dispatch::from((identity, command));
 
         let dispatch_identity = dispatch.identity();
 
-        assert_eq!(dispatch_identity, identity);
+        let expectation: u32 = 4;
+        assert_eq!(dispatch_identity, expectation);
     }
 
     #[test]
-    fn a_dispatch_keeps_the_command_it_is_made_of() {
+    fn a_dispatch_keeps_the_command_it_is_made_from() {
         let identity: u32 = 4;
+        let command = "raise the counter";
+        let dispatch = Dispatch::from((identity, command));
+
+        let dispatch_command = dispatch.command();
+
         let expectation = "raise the counter";
-        let dispatch = Dispatch::from((identity, expectation));
-
-        let command = dispatch.command();
-
-        assert_eq!(command, expectation);
+        assert_eq!(dispatch_command, expectation);
     }
 }

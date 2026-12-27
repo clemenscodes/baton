@@ -2,7 +2,8 @@
 
 `Specification::decide_acceptance` decides the `CandidateDecision` of a candidate, an `Acceptance` or a
 `Rejection`. Two decisions combine through the operators of Rust: `&` accepts where both
-accept, `|` where either accepts, and `!` turns a decision around.
+accept, `|` where either accepts, and `!` turns a decision around. `CandidateDecision::from(acceptance)`
+turns a `bool` into a decision, `true` into an `Acceptance` and `false` into a `Rejection`.
 
 Specifications combine through the same operators. `Conjunction::from((left, right))` accepts
 what both of its specifications accept, `Disjunction::from((left, right))` what either accepts,

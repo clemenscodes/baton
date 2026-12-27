@@ -4,9 +4,9 @@ use crate::specification::CandidateDecision;
 use crate::specification::Conjunction;
 use crate::specification::Negation;
 use crate::specification::Specification;
-use std::ops::BitAnd;
-use std::ops::BitOr;
-use std::ops::Not;
+use core::ops::BitAnd;
+use core::ops::BitOr;
+use core::ops::Not;
 
 #[derive(Clone, Debug, PartialEq, Eq, Hash, PartialOrd, Ord, Copy, Default)]
 pub struct Disjunction<LeftSpecification, RightSpecification> {
@@ -86,13 +86,13 @@ impl<LeftSpecification, RightSpecification> Not
 #[cfg(test)]
 mod tests {
     use super::*;
-    use crate::specification;
+    use crate::tests::fixture;
 
     #[test]
     fn a_disjunction_accepts_a_candidate_its_left_specification_accepts() {
         let candidate: u32 = 10;
-        let left_specification = specification::tests::fixture::Acceptance;
-        let right_specification = specification::tests::fixture::Rejection;
+        let left_specification = fixture::Acceptance;
+        let right_specification = fixture::Rejection;
         let disjunction = Disjunction::from((left_specification, right_specification));
 
         let candidate_decision = disjunction.decide_acceptance(&candidate);
@@ -104,8 +104,8 @@ mod tests {
     #[test]
     fn a_disjunction_accepts_a_candidate_only_its_right_specification_accepts() {
         let candidate: u32 = 0;
-        let left_specification = specification::tests::fixture::Rejection;
-        let right_specification = specification::tests::fixture::Acceptance;
+        let left_specification = fixture::Rejection;
+        let right_specification = fixture::Acceptance;
         let disjunction = Disjunction::from((left_specification, right_specification));
 
         let candidate_decision = disjunction.decide_acceptance(&candidate);
@@ -115,10 +115,10 @@ mod tests {
     }
 
     #[test]
-    fn a_disjunction_rejects_a_candidate_neither_of_its_specifications_accepts() {
+    fn a_disjunction_rejects_a_candidate_that_neither_specification_accepts() {
         let candidate: u32 = 5;
-        let left_specification = specification::tests::fixture::Rejection;
-        let right_specification = specification::tests::fixture::Rejection;
+        let left_specification = fixture::Rejection;
+        let right_specification = fixture::Rejection;
         let disjunction = Disjunction::from((left_specification, right_specification));
 
         let candidate_decision = disjunction.decide_acceptance(&candidate);
@@ -128,10 +128,10 @@ mod tests {
     }
 
     #[test]
-    fn a_disjunction_and_a_specification_are_the_conjunction_of_both() {
-        let left_specification = specification::tests::fixture::Acceptance;
-        let right_specification = specification::tests::fixture::Rejection;
-        let next_specification = specification::tests::fixture::Rejection;
+    fn a_disjunction_and_a_specification_are_a_conjunction_joining_both() {
+        let left_specification = fixture::Acceptance;
+        let right_specification = fixture::Rejection;
+        let next_specification = fixture::Rejection;
         let disjunction = Disjunction::from((left_specification, right_specification));
 
         let specification = disjunction & next_specification;
@@ -141,10 +141,10 @@ mod tests {
     }
 
     #[test]
-    fn a_disjunction_or_a_specification_is_the_disjunction_of_both() {
-        let left_specification = specification::tests::fixture::Acceptance;
-        let right_specification = specification::tests::fixture::Rejection;
-        let next_specification = specification::tests::fixture::Rejection;
+    fn a_disjunction_or_a_specification_is_a_disjunction_joining_both() {
+        let left_specification = fixture::Acceptance;
+        let right_specification = fixture::Rejection;
+        let next_specification = fixture::Rejection;
         let disjunction = Disjunction::from((left_specification, right_specification));
 
         let specification = disjunction | next_specification;
@@ -154,9 +154,9 @@ mod tests {
     }
 
     #[test]
-    fn the_negation_of_a_disjunction_is_the_negation_of_it() {
-        let left_specification = specification::tests::fixture::Acceptance;
-        let right_specification = specification::tests::fixture::Rejection;
+    fn a_negated_disjunction_is_a_negation_wrapping_it() {
+        let left_specification = fixture::Acceptance;
+        let right_specification = fixture::Rejection;
         let disjunction = Disjunction::from((left_specification, right_specification));
 
         let specification = !disjunction;

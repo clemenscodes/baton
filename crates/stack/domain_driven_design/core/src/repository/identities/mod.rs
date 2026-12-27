@@ -1,6 +1,8 @@
 use crate::layer::DomainLayer;
 use crate::layer::Layer;
-use std::slice::Iter;
+use crate::value_object::ValueObject;
+use alloc::vec::Vec;
+use core::slice::Iter;
 
 #[derive(Clone, Debug, PartialEq, Eq, Hash, PartialOrd, Ord)]
 pub struct Identities<Identity> {
@@ -36,6 +38,8 @@ impl<'identities, Identity> IntoIterator for &'identities Identities<Identity> {
 impl<Identity> Layer for Identities<Identity> {
     type Layer = DomainLayer;
 }
+
+impl<Identity> ValueObject for Identities<Identity> where Identities<Identity>: Clone + Eq {}
 
 #[cfg(test)]
 mod tests {

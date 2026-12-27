@@ -21,3 +21,4 @@ constraints:
     application: ['application', 'domain', 'domain_driven_design', 'tool']
     infrastructure: ['infrastructure', 'application', 'domain', 'domain_driven_design', 'tool']
     presentation: ['presentation', 'application', 'infrastructure', 'domain', 'domain_driven_design', 'tool']
+    nostd: ['nostd', 'tool']

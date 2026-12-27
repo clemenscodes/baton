@@ -837,7 +837,7 @@ Every crate of baton and every tool is read through by its tests, every region,
 every function and every line.
 
 Every test is three blocks in this order, the arrangement, the act and the
-assertion, separated by exactly one blank line and by nothing else. Within a block
+assertion, separated by exactly one blank line and by nothing else. A test with nothing to arrange starts with its act, so it has two blocks, the act and the assertion (owner, 2026-12-12). Within a block
 the lines follow one another with no blank line between them, so the three blocks
 are clear at a glance.
 

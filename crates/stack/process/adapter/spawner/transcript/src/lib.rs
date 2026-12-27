@@ -189,16 +189,24 @@ mod tests {
                 .spawn(|| {
                     let _invocations = spawner.invocations.lock();
                     let _completions = spawner.completions.lock();
+                    let _end_requests = spawner.end_requests.lock();
                     panic!("the lock holder fails.");
                 })
                 .join()
         });
         let outcome = spawner.try_spawn_invocation(&invocation);
+        let mut recorded_program = spawner.try_start_invocation(&invocation).unwrap();
+        let end_outcome = recorded_program.try_request_end();
 
         let output = Vec::new();
         let success = Completion::Success { output };
         assert!(poison_outcome.is_err());
         assert_eq!(outcome.ok(), Some(success));
-        assert_eq!(spawner.invocations(), vec![invocation]);
+        assert!(end_outcome.is_ok());
+        assert_eq!(
+            spawner.invocations(),
+            vec![invocation.clone(), invocation.clone()]
+        );
+        assert_eq!(spawner.end_requests(), vec![invocation]);
     }
 }

@@ -1,4 +1,3 @@
-mod error;
 mod synchronous_service;
 
 use crate::aggregate_root::AggregateRoot;
@@ -6,11 +5,9 @@ use crate::application_service::ApplicationService;
 use crate::command::Command;
 use crate::dispatch::Dispatch;
 use crate::entity::Entity;
-use crate::repository::OutcomePresence;
-use crate::repository::Repository;
-use std::future::Future;
+use crate::repository::{Error, Repository};
+use core::future::Future;
 
-pub use error::Error;
 pub use synchronous_service::SynchronousService;
 
 type ServiceError<ServiceType, Aggregate> = Error<
@@ -36,158 +33,55 @@ pub trait Service<Aggregate: AggregateRoot>: ApplicationService {
     {
         async move {
             let repository = self.repository();
-            let identity = dispatch.identity();
-            let outcome_presence = repository.try_change_aggregate(dispatch).await?;
-            match outcome_presence {
-                OutcomePresence::Presence { outcome } => Ok(outcome),
-                OutcomePresence::Absence => {
-                    let absence = Error::Absence { identity };
-                    Err(absence)
-                }
-            }
+            repository.try_change_aggregate(dispatch).await
         }
     }
 }
 
 #[cfg(test)]
-pub(super) mod tests {
+mod tests {
     use super::*;
-    use crate::repository;
-    use crate::repository::AggregatePresence;
     use crate::repository::Aggregates;
     use crate::repository::Identities;
-
-    pub(crate) mod fixture {
-        use crate::application_service::ApplicationService;
-        use crate::change::Change;
-        use crate::entity::Entity;
-        use crate::layer::ApplicationLayer;
-        use crate::layer::Layer;
-        use crate::repository::Repository;
-        use crate::repository::SynchronousRepository;
-        use crate::repository::tests::fixture::Aggregate;
-
-        #[derive(Clone, Debug, PartialEq, Eq, Hash, PartialOrd, Ord, Copy, Default)]
-        pub(crate) struct Command;
-
-        impl Layer for Command {
-            type Layer = ApplicationLayer;
-        }
-
-        impl crate::command::Command<Aggregate> for Command {
-            type Outcome = u32;
-
-            fn change_aggregate(self, stored_aggregate: Aggregate) -> Change<Aggregate, u32> {
-                let identity = *stored_aggregate.identity();
-                let value_object = stored_aggregate.value_object() + 1;
-                let aggregate = Aggregate::from((identity, value_object));
-                Change::from((aggregate, value_object))
-            }
-        }
-
-        #[derive(Clone, Debug, PartialEq, Eq, Hash, PartialOrd, Ord, Copy, Default)]
-        pub(crate) struct Service<RepositoryType> {
-            repository: RepositoryType,
-        }
-
-        impl<RepositoryType> From<RepositoryType> for Service<RepositoryType> {
-            fn from(repository: RepositoryType) -> Self {
-                Self { repository }
-            }
-        }
-
-        impl<RepositoryType> Layer for Service<RepositoryType> {
-            type Layer = ApplicationLayer;
-        }
-
-        impl<RepositoryType> ApplicationService for Service<RepositoryType> {}
-
-        impl<RepositoryType: Repository<Aggregate>> crate::service::Service<Aggregate>
-            for Service<RepositoryType>
-        {
-            type Repository = RepositoryType;
-
-            fn repository(&self) -> &Self::Repository {
-                match self {
-                    Self { repository } => repository,
-                }
-            }
-        }
-
-        #[derive(Clone, Debug, PartialEq, Eq, Hash, PartialOrd, Ord, Copy, Default)]
-        pub(crate) struct SynchronousService<RepositoryType> {
-            repository: RepositoryType,
-        }
-
-        impl<RepositoryType> From<RepositoryType> for SynchronousService<RepositoryType> {
-            fn from(repository: RepositoryType) -> Self {
-                Self { repository }
-            }
-        }
-
-        impl<RepositoryType> Layer for SynchronousService<RepositoryType> {
-            type Layer = ApplicationLayer;
-        }
-
-        impl<RepositoryType> ApplicationService for SynchronousService<RepositoryType> {}
-
-        impl<RepositoryType: SynchronousRepository<Aggregate>>
-            crate::service::SynchronousService<Aggregate> for SynchronousService<RepositoryType>
-        {
-            type Repository = RepositoryType;
-
-            fn repository(&self) -> &Self::Repository {
-                match self {
-                    Self { repository } => repository,
-                }
-            }
-        }
-    }
+    use crate::tests::fixture;
+    use crate::tests::helper;
 
     #[test]
-    fn a_dispatch_changes_the_stored_aggregate_and_returns_the_outcome() {
+    fn a_dispatch_changes_the_repository_aggregate_and_returns_the_outcome() {
         let identifier: u32 = 1;
-        let identity = repository::tests::fixture::Identity::from(identifier);
-        let aggregate = repository::tests::fixture::Aggregate::from(identity);
+        let identity = fixture::Identity::from(identifier);
+        let aggregate = fixture::Aggregate::from(identity);
         let aggregate_sequence = [aggregate];
-        let repository = repository::tests::fixture::repository::Repository::from_iter(
-            aggregate_sequence,
-        );
+        let repository = fixture::repository::Repository::from_iter(aggregate_sequence);
         let service_repository = repository.clone();
-        let service = fixture::Service::from(service_repository);
-        let command = fixture::Command;
+        let service = fixture::service::Service::from(service_repository);
+        let command = fixture::service::Command;
         let dispatch = Dispatch::from((identity, command));
         let dispatch_future = service.try_dispatch_command(dispatch);
 
-        let outcome = repository::tests::helper::future_output(dispatch_future);
+        let outcome = helper::poll_future(dispatch_future);
 
         let aggregate_future = repository.try_read_aggregate(&identity);
-        let aggregate_presence = repository::tests::helper::future_output(aggregate_future);
+        let aggregate_outcome = helper::poll_future(aggregate_future);
         let value_object: u32 = 1;
-        let stored_aggregate = repository::tests::fixture::Aggregate::from((
-            identity,
-            value_object,
-        ));
-        let presence = AggregatePresence::Presence {
-            aggregate: stored_aggregate,
-        };
+        let repository_aggregate = fixture::Aggregate::from((identity, value_object));
         let outcome_expectation = Ok(value_object);
         assert_eq!(outcome, outcome_expectation);
-        let aggregate_presence_expectation = Ok(presence);
-        assert_eq!(aggregate_presence, aggregate_presence_expectation);
+        let aggregate_outcome_expectation = Ok(repository_aggregate);
+        assert_eq!(aggregate_outcome, aggregate_outcome_expectation);
     }
 
     #[test]
     fn a_dispatch_to_an_identity_the_repository_does_not_keep_is_an_error() {
         let identifier: u32 = 9;
-        let identity = repository::tests::fixture::Identity::from(identifier);
-        let repository = repository::tests::fixture::repository::Repository::default();
-        let service = fixture::Service::from(repository);
-        let command = fixture::Command;
+        let identity = fixture::Identity::from(identifier);
+        let repository = fixture::repository::Repository::default();
+        let service = fixture::service::Service::from(repository);
+        let command = fixture::service::Command;
         let dispatch = Dispatch::from((identity, command));
         let dispatch_future = service.try_dispatch_command(dispatch);
 
-        let outcome = repository::tests::helper::future_output(dispatch_future);
+        let outcome = helper::poll_future(dispatch_future);
 
         let absence = Error::Absence { identity };
         let expectation = Err(absence);
@@ -195,33 +89,28 @@ pub(super) mod tests {
     }
 
     #[test]
-    fn a_dispatch_leaves_every_aggregate_of_another_identity_as_it_was() {
+    fn a_dispatch_leaves_every_aggregate_with_another_identity_as_it_was() {
         let identifier_sequence: [u32; 2] = [1, 2];
-        let identity_sequence = identifier_sequence.map(repository::tests::fixture::Identity::from);
-        let aggregate_sequence = identity_sequence.map(repository::tests::fixture::Aggregate::from);
-        let repository = repository::tests::fixture::repository::Repository::from_iter(
-            aggregate_sequence,
-        );
+        let identity_sequence = identifier_sequence.map(fixture::Identity::from);
+        let aggregate_sequence = identity_sequence.map(fixture::Aggregate::from);
+        let repository = fixture::repository::Repository::from_iter(aggregate_sequence);
         let service_repository = repository.clone();
-        let service = fixture::Service::from(service_repository);
-        let command = fixture::Command;
+        let service = fixture::service::Service::from(service_repository);
+        let command = fixture::service::Command;
         let [identity, ..] = identity_sequence;
         let dispatch = Dispatch::from((identity, command));
         let dispatch_future = service.try_dispatch_command(dispatch);
 
-        let outcome = repository::tests::helper::future_output(dispatch_future);
+        let outcome = helper::poll_future(dispatch_future);
 
         let identities = Identities::from_iter(identity_sequence);
         let aggregates_future = repository.try_read_aggregates(&identities);
-        let aggregates = repository::tests::helper::future_output(aggregates_future);
+        let aggregates = helper::poll_future(aggregates_future);
         let value_object: u32 = 1;
-        let stored_aggregate = repository::tests::fixture::Aggregate::from((
-            identity,
-            value_object,
-        ));
+        let repository_aggregate = fixture::Aggregate::from((identity, value_object));
         let [.., aggregate] = aggregate_sequence;
-        let stored_aggregate_sequence = [stored_aggregate, aggregate];
-        let expectation = Aggregates::from_iter(stored_aggregate_sequence);
+        let repository_aggregate_sequence = [repository_aggregate, aggregate];
+        let expectation = Aggregates::from_iter(repository_aggregate_sequence);
         let outcome_expectation = Ok(value_object);
         assert_eq!(outcome, outcome_expectation);
         let aggregates_expectation = Ok(expectation);
@@ -231,16 +120,16 @@ pub(super) mod tests {
     #[test]
     fn a_dispatch_the_repository_fails_on_is_an_error() {
         let identifier: u32 = 1;
-        let identity = repository::tests::fixture::Identity::from(identifier);
-        let error_repository = repository::tests::fixture::ErrorRepository;
-        let service = fixture::Service::from(error_repository);
-        let command = fixture::Command;
+        let identity = fixture::Identity::from(identifier);
+        let error_repository = fixture::ErrorRepository;
+        let service = fixture::service::Service::from(error_repository);
+        let command = fixture::service::Command;
         let dispatch = Dispatch::from((identity, command));
         let dispatch_future = service.try_dispatch_command(dispatch);
 
-        let outcome = repository::tests::helper::future_output(dispatch_future);
+        let outcome = helper::poll_future(dispatch_future);
 
-        let repository_error = repository::tests::fixture::Error;
+        let repository_error = fixture::Error;
         let error = Error::Repository {
             error: repository_error,
         };
@@ -249,39 +138,30 @@ pub(super) mod tests {
     }
 
     #[test]
-    fn two_dispatches_to_one_aggregate_sent_at_once_both_change_it() {
+    fn two_concurrent_dispatches_to_the_same_aggregate_both_change_it() {
         let identifier: u32 = 1;
-        let identity = repository::tests::fixture::Identity::from(identifier);
-        let aggregate = repository::tests::fixture::Aggregate::from(identity);
+        let identity = fixture::Identity::from(identifier);
+        let aggregate = fixture::Aggregate::from(identity);
         let aggregate_sequence = [aggregate];
-        let repository = repository::tests::fixture::repository::Repository::from_iter(
-            aggregate_sequence,
-        );
+        let repository = fixture::repository::Repository::from_iter(aggregate_sequence);
         let service_repository = repository.clone();
-        let service = fixture::Service::from(service_repository);
-        let command_sequence: [fixture::Command; 2] = Default::default();
-        let dispatch_future = |command: fixture::Command| {
-            let dispatch = Dispatch::from((identity, command));
-            service.try_dispatch_command(dispatch)
-        };
-        let dispatch_futures = command_sequence.map(dispatch_future);
+        let service = fixture::service::Service::from(service_repository);
+        let command = fixture::service::Command;
+        let dispatch = Dispatch::from((identity, command));
+        let first_dispatch_future = service.try_dispatch_command(dispatch);
+        let next_dispatch_future = service.try_dispatch_command(dispatch);
+        let dispatch_futures = [first_dispatch_future, next_dispatch_future];
 
-        let outcome_sequence = repository::tests::helper::future_outputs(dispatch_futures);
+        let outcome_sequence = helper::poll_futures(dispatch_futures);
 
         let aggregate_future = repository.try_read_aggregate(&identity);
-        let aggregate_presence = repository::tests::helper::future_output(aggregate_future);
+        let aggregate_outcome = helper::poll_future(aggregate_future);
         let value_object_sequence: [u32; 2] = [1, 2];
         let expectation = value_object_sequence.map(Ok);
         let [.., value_object] = value_object_sequence;
-        let stored_aggregate = repository::tests::fixture::Aggregate::from((
-            identity,
-            value_object,
-        ));
-        let presence = AggregatePresence::Presence {
-            aggregate: stored_aggregate,
-        };
+        let repository_aggregate = fixture::Aggregate::from((identity, value_object));
         assert_eq!(outcome_sequence, expectation);
-        let aggregate_presence_expectation = Ok(presence);
-        assert_eq!(aggregate_presence, aggregate_presence_expectation);
+        let aggregate_outcome_expectation = Ok(repository_aggregate);
+        assert_eq!(aggregate_outcome, aggregate_outcome_expectation);
     }
 }

@@ -11,6 +11,7 @@
 | Lift Trap | To hand every later trap signal back to its default action, once the program ended. |
 | Maybe Completion | The completion of the running program at a poll, none while it still runs. |
 | Poll Signal Presence | To look whether a signal of an end arrived since the last poll and to clear it. |
+| Presence | The signal presence of a signal the trap caught. |
 | Program Absence | The error of a guard run that names no program after --. |
 | Program Runner | The adapter of the port ProgramRunner, which runs the program of a guard run through a spawner, forwards a trapped signal of an end to it as a request to end, and answers its exit code. |
 | Program Runner Port | The port ProgramRunner as the adapter imports it. |

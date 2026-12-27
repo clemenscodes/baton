@@ -24,6 +24,11 @@ impl StackLockAdapterDeviceTreeSystemFileSystemContext {
             TermText::new(spelling, definition)
         },
         {
+            let spelling: &[&str] = &["Presence"];
+            let definition = "The device files a test expects the tree of the system to list.";
+            TermText::new(spelling, definition)
+        },
+        {
             let spelling: &[&str] = &["Device", "Tree"];
             let definition = "The adapter of the port DeviceTree, which reads a GPU in sysfs, unbinds and binds its consoles, and hands it to vfio-pci and back.";
             TermText::new(spelling, definition)

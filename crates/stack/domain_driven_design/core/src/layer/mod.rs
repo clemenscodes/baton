@@ -18,24 +18,13 @@ pub trait Layer {
 #[cfg(test)]
 mod tests {
     use super::*;
-
-    mod fixture {
-        use super::*;
-
-        #[derive(Clone, Debug, PartialEq, Eq, Hash, PartialOrd, Ord, Copy, Default)]
-        pub(super) struct DomainEvent;
-
-        impl Layer for DomainEvent {
-            type Layer = DomainLayer;
-        }
-    }
+    use crate::tests::fixture;
 
     #[test]
-    fn a_type_of_the_domain_layer_names_the_domain_layer_as_its_layer() {
-        let expectation = DomainLayer;
-
+    fn a_domain_layer_type_names_the_domain_layer_as_its_layer() {
         let layer: DomainLayer = <fixture::DomainEvent as Layer>::Layer::default();
 
+        let expectation = DomainLayer;
         assert_eq!(layer, expectation);
     }
 }

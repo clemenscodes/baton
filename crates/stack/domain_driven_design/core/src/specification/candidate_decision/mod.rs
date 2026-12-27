@@ -1,9 +1,9 @@
 use crate::layer::DomainLayer;
 use crate::layer::Layer;
 use crate::value_object::ValueObject;
-use std::ops::BitAnd;
-use std::ops::BitOr;
-use std::ops::Not;
+use core::ops::BitAnd;
+use core::ops::BitOr;
+use core::ops::Not;
 
 #[derive(Clone, Debug, PartialEq, Eq, Hash, PartialOrd, Ord, Copy)]
 pub enum CandidateDecision {
@@ -16,6 +16,16 @@ impl Layer for CandidateDecision {
 }
 
 impl ValueObject for CandidateDecision {}
+
+impl From<bool> for CandidateDecision {
+    fn from(acceptance: bool) -> Self {
+        if acceptance {
+            Self::Acceptance
+        } else {
+            Self::Rejection
+        }
+    }
+}
 
 impl BitAnd for CandidateDecision {
     type Output = Self;
@@ -99,7 +109,7 @@ mod tests {
     }
 
     #[test]
-    fn the_negation_of_an_acceptance_is_a_rejection() {
+    fn a_negated_acceptance_is_a_rejection() {
         let acceptance = CandidateDecision::Acceptance;
 
         let candidate_decision = !acceptance;
@@ -109,12 +119,32 @@ mod tests {
     }
 
     #[test]
-    fn the_negation_of_a_rejection_is_an_acceptance() {
+    fn a_negated_rejection_is_an_acceptance() {
         let rejection = CandidateDecision::Rejection;
 
         let candidate_decision = !rejection;
 
         let expectation = CandidateDecision::Acceptance;
+        assert_eq!(candidate_decision, expectation);
+    }
+
+    #[test]
+    fn a_decision_from_true_is_an_acceptance() {
+        let acceptance = true;
+
+        let candidate_decision = CandidateDecision::from(acceptance);
+
+        let expectation = CandidateDecision::Acceptance;
+        assert_eq!(candidate_decision, expectation);
+    }
+
+    #[test]
+    fn a_decision_from_false_is_a_rejection() {
+        let acceptance = false;
+
+        let candidate_decision = CandidateDecision::from(acceptance);
+
+        let expectation = CandidateDecision::Rejection;
         assert_eq!(candidate_decision, expectation);
     }
 }

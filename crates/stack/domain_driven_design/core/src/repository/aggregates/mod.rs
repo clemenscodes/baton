@@ -1,6 +1,8 @@
 use crate::layer::DomainLayer;
 use crate::layer::Layer;
-use std::vec::IntoIter;
+use crate::value_object::ValueObject;
+use alloc::vec::IntoIter;
+use alloc::vec::Vec;
 
 #[derive(Clone, Debug, PartialEq, Eq, Hash, PartialOrd, Ord)]
 pub struct Aggregates<Aggregate> {
@@ -37,17 +39,20 @@ impl<Aggregate> Layer for Aggregates<Aggregate> {
     type Layer = DomainLayer;
 }
 
+impl<Aggregate> ValueObject for Aggregates<Aggregate> where Aggregates<Aggregate>: Clone + Eq {}
+
 #[cfg(test)]
 mod tests {
     use super::*;
 
     #[test]
     fn aggregates_yield_the_sequence_they_are_collected_from_in_its_order() {
-        let expectation: [u32; 2] = [3, 5];
-        let aggregates = Aggregates::from_iter(expectation);
+        let sequence: [u32; 2] = [3, 5];
+        let aggregates = Aggregates::from_iter(sequence);
 
         let aggregate_sequence = Vec::from_iter(aggregates);
 
+        let expectation: [u32; 2] = [3, 5];
         assert_eq!(aggregate_sequence, expectation);
     }
 

@@ -1,7 +1,7 @@
 mod events;
 
 use crate::domain::DomainEvent;
-use std::future::Future;
+use core::future::Future;
 
 pub use events::Events;
 

@@ -10,12 +10,11 @@ way, and the tree, the ports and the adapters that build it.
 
 A lock that denies a GPU to a list of known cgroups is a denylist. Every process in a cgroup nobody
 listed sees the GPU, such as a program started from a terminal multiplexer, a service outside the
-listed slices or a program a portal starts. A lock that depends on a service manager to place its
-cgroups breaks where that service manager is absent or places them differently, and a lock that
+listed slices or a program a portal starts. A lock that depends on a service manager to create its cgroups breaks where that service manager is absent or creates them differently, and a lock that
 replaces one program by another is open for a moment between both. baton is an allowlist instead,
 enforced by the kernel, independent of every init.
 
-What the kernel does was measured on Linux 7.0.14 as root, in a tree of cgroups of its own, on
+What the kernel does was measured as root, in a tree of cgroups of its own, on
 `/dev/zero` and on a node `c 1 250` that no driver serves, so a permitted open answers `ENXIO` and a
 denied one `EPERM`.
 
@@ -26,7 +25,7 @@ denied one `EPERM`.
 2. **A denial attached with `BPF_F_ALLOW_OVERRIDE` is lifted below, by anything.** A child with a
    program of its own runs only its own, so any descendant that gets any device program escapes the
    denial, and a service manager attaches a device program to every unit with a device policy.
-3. **One program that reads the cgroup of the opening task holds.** The program checks the access
+3. **One program that reads the cgroup of the opening task enforces an allowlist.** The program checks the access
    against the locked device, then asks `bpf_get_current_ancestor_cgroup_id`, helper 123, for the
    ancestor of the task at the level of the permitted cgroup and compares its identifier, the inode of
    the directory of the cgroup. The permitted cgroup and every descendant open the device, its parent
@@ -41,7 +40,7 @@ denied one `EPERM`.
 7. **The program never revokes a descriptor.** A descriptor opened in the permitted cgroup still reads
    after its process moves to a denied cgroup, where a new open is denied. The lock governs the opens
    after its attachment.
-8. **The program with both maps holds, and every change is an update of a map.** The program with an
+8. **The program reads two maps, and every change is an update of a map.** The program with an
    ancestry unrolled to a depth of 16 passes the verifier and attaches. An admission opens the device
    to its cgroup, a dismissal denies it again, a permission for another lock opens nothing, and the
    removal of the device from its map opens it everywhere, all without a new program.
@@ -63,40 +62,36 @@ is locked out by name.
 
 ### The eligible applications and the owner
 
-- A lock holds the list of its eligible applications, every application that may use its GPU at all,
+- A lock knows its eligible applications, every application that may use its GPU at all,
   such as a renderer, a model server, a hypervisor or, on a system with a single GPU, the desktop.
   `admit` adds one and `dismiss` removes one. Every eligible application has its own cgroup,
   `/sys/fs/cgroup/baton/<lock>/<application>`, owned by root and outside the tree of any service
   manager, so one application may run many programs.
 - Only an eligible application acquires the lock. An acquisition for any other is refused.
-- A lock has at most one owner. The map of the permissions therefore holds at most one cgroup per
+- A lock has at most one owner. The map of the permissions therefore has at most one cgroup per
   lock, and a change of the owner is a removal and an insertion in the same map.
-- A lock may name one eligible application as its default owner, which holds it whenever no other
-  does. On a system with a single GPU that is the desktop, so the desktop keeps its GPU until another
-  application acquires it and gets it back on the release.
+- A lock may name one eligible application as its default owner, which owns it whenever no other application does. On a system with a single GPU that is the desktop, so the desktop owns its GPU until another application acquires it and gets it back on the release.
 - A default owner may yield, admitted with `--yielding`. Every acquisition of another application then
-  ends the processes of the default owner without `--force`, whether it holds the lock as its default
-  or acquired it itself, while it still waits for every other user. A yielding default owner suits a
+  ends the processes of the default owner without `--force`, whether it owns the lock as its default or acquired it itself, while it still waits for every other user. A yielding default owner suits a
   program that a supervisor starts again after it ended, which runs under `baton run`, waits in the
   queue and gets the GPU back after the release, such as a controller of the lights of one card. The
   desktop on a system with a single GPU is a default owner that does not yield.
-- A lock is held while the cgroup of its owner is populated, which the kernel reports in
+- A lock has its owner while the cgroup of that owner is populated, which the kernel reports in
   `cgroup.events`. An owner that ends without a release leaves an empty cgroup, and the lock passes on
-  as on a release, to the first waiting demand or to the default owner. No daemon keeps the state.
+  as on a release, to the first waiting demand or to the default owner. No daemon stores the state.
 
 ### The users of a GPU
 
-A user of a GPU is everything that holds it, found the same way for every GPU and every use.
+A user of a GPU is everything that uses it, found the same way for every GPU and every use.
 
-- A process that holds a device file of the GPU, found from the descriptors under `/proc`. The
+- A process with an open device file of the GPU, found from the descriptors under `/proc`. The
   processes of the owner are users of this kind, and so are a compositor, a display manager or a
-  daemon when they hold the GPU, and never when they run on another one. A display manager is
+  daemon when they use the GPU, and never when they run on another one. A display manager is
   therefore only ever touched when the target GPU really runs it.
 - A console of the kernel drawn on the GPU, a virtual console bound to its framebuffer or the
   framebuffer of the firmware, found under `/sys/class/vtconsole` and the framebuffers of the device.
 
-A process that uses the GPU is never ended by the lock unless the caller asked for it. A console holds
-no work, so an acquisition unbinds it and records it whatever the caller chose, and the release binds
+A process that uses the GPU is never ended by the lock unless the caller asked for it. A console has no work to lose, so an acquisition unbinds it and records it whatever the caller chose, and the release binds
 it again.
 
 ### The demand, the wait and the force
@@ -108,8 +103,7 @@ An acquisition runs in this order.
    The demands are served in the order they came, and a demand whose process ended is dropped.
 3. It waits until its demand is the first and the GPU has no user left outside the application. It
    checks again after an interval that is an option, never a fixed wait. A `--deadline` bounds the
-   wait, after which the acquisition fails with an error that names the owner and every user that
-   still holds the GPU, and its demand leaves the queue. Without a deadline it waits as a mutex waits.
+   wait, after which the acquisition fails with an error that names the owner and every user that still uses the GPU, and its demand leaves the queue. Without a deadline it waits as a mutex waits.
 4. With `--force` it does not wait for the users. It ends every process that uses the GPU outside the
    application, first with `SIGTERM` and after the deadline of the end with `SIGKILL`. A user that
    survives fails the acquisition.
@@ -136,15 +130,14 @@ through to a guest.
 
 ### The device program and its maps
 
-The program holds no list of its own. It reads two maps of the kernel, so every change of an owner is
+The program contains no list of its own. It reads two maps of the kernel, so every change of an owner is
 an update of a map, never a new program, and the lock is never open for a moment.
 
-- The map of the devices holds a key of the type, the major and the minor of a device file, and the
+- The map of the devices has a key of the type, the major and the minor of a device file, and the
   lock it belongs to.
-- The map of the permissions holds a key of the identifier of a cgroup and the lock.
+- The map of the permissions has a key of the identifier of a cgroup and the lock.
 
-The kernel asks the program about the creation of a node, a read or a write of a device file, and the
-access it names holds the kind of the device in its low half and the bits of the access in its high
+The kernel asks the program about the creation of a node, a read or a write of a device file, and the access it names has the kind of the device in its low half and the bits of the access in its high
 half. The program governs only the opens, the read and the write, and allows every access that creates
 a node and never opens, since the kernel creates the nodes of devtmpfs from the root cgroup, so a lock
 on the creation would stop the driver of the host from bringing a device file back after a passthrough
@@ -162,7 +155,7 @@ persistence and the drain before and after a passthrough, would be denied like e
 every lock beside its owner. The helper moves itself there before it runs such a program, and no other
 process ever lives there. That cgroup is never an owner and never an eligible application, and no lock
 is named `host`. `remove` revokes it for its lock, and the empty cgroup stays for the next `enclose`. The program and its maps are
-pinned in bpffs, so they live in the kernel with no process holding them, and a later run finds them
+pinned in bpffs, so they live in the kernel without any process, and a later run finds them
 again.
 
 ### What a lock locks
@@ -175,8 +168,7 @@ A lock names a device by its PCI address and covers every function of its slot, 
   function. Block devices are not scanned, and neither is a node of the class `input`, found by the
   link `subsystem` of its directory. Such a node only reports a cable plugged into an output of the
   audio function, and every watcher of input devices, acpid, logind or xremap, opens it without ever
-  using the GPU. On 2026-11-19 acpid held the jacks of an RTX 3080 that the driver had just brought
-  back, and a passthrough waited for it without end.
+  using the GPU. A passthrough that waited for such a watcher would wait without end.
 - The file of `nvidia` of a GPU of the NVIDIA driver, which is not in sysfs, by the minor in
   `/proc/driver/nvidia/gpus/<address>/information`.
 
@@ -184,8 +176,7 @@ Around a passthrough the map only grows. The bind adds the file of the group to 
 driver, and the release adds the files the driver of the host brings back without deleting the file
 of the group, so a node that the driver creates again with its former number is locked the whole
 time. A plain `refresh` inserts the files it finds before it deletes any, so a refresh never opens a file
-for a moment. It deletes a file it no longer finds only once another device of the system holds its
-number, which `sys/dev/char` and `sys/dev/block` name, and keeps every other number locked. A node a
+for a moment. It deletes a file it no longer finds only once another device of the system has its number, which `sys/dev/char` and `sys/dev/block` name, and leaves every other number locked. A node a
 driver creates while it probes, after a passthrough or at any other time, so stays locked even when
 a refresh runs before the node appears, and a program that watches `/dev` never opens it first.
 
@@ -206,7 +197,7 @@ GPU, and unbinds the consoles. The one knowledge of the passthrough is the bindi
 An acquisition with `--passthrough`, once the lock is the application's and the GPU has no user left,
 binds the GPU to vfio-pci.
 
-1. It refuses an IOMMU group that holds a bridge or a function of another device.
+1. It refuses an IOMMU group that contains a bridge or a function of another device.
 2. It sets the persistence of an NVIDIA GPU off and waits until the driver lets go of it.
 3. It unbinds every function of the group from its driver, writes `vfio-pci` into `driver_override`
    and binds it to vfio-pci within a deadline.
@@ -262,11 +253,11 @@ elevation program the host allows for exactly that helper.
   hangup reaches the guard as well. The guard therefore traps `SIGTERM`, `SIGINT` and `SIGHUP` from
   just before its program starts until the program ended. It checks its program every interval of
   `--check-interval`, never with a fixed wait, and once one of those signals arrived it forwards it
-  to the program as `SIGTERM`, a request to end and never a kill, keeps waiting, and releases the
+  to the program as `SIGTERM`, a request to end and never a kill, goes on waiting, and releases the
   lock as on every end. Every further signal is forwarded again. The exit code of the guard stays
   the one of its program, and a program a signal ended is reported as before. Once the program ended
   the trap is lifted, so a signal during the release runs its default action. A program that
-  survives its request to end keeps the guard waiting, and a `SIGKILL` of the guard still leaves it
+  survives its request to end leaves the guard waiting, and a `SIGKILL` of the guard still leaves it
   running.
 - `status` prints what `baton_host status` prints.
 
@@ -300,50 +291,48 @@ another project runs its programs inside a lock. A host names its locks in `bato
 the PCI address of its GPU, its eligible applications, an optional default owner and whether it
 yields.
 
-- A lock must stand before any service opens its GPU, or that service holds it and every acquisition
+- A lock must exist before any service opens its GPU, or that service uses it and every acquisition
   waits for it. A rule of udev therefore runs the enclosure of a lock when a driver other than
   vfio-pci binds its GPU, both at the coldplug of the start and after every passthrough. The
-  enclosure encloses the GPU and admits its applications, or refreshes a lock that already stands.
-  udev hands an event to a program that listens only after every rule ran, so the lock stands before
-  any desktop or sound server hears of the GPU. The rule depends on udev, never on an init.
+  enclosure encloses the GPU and admits its applications, or refreshes a lock that already exists.
+  udev hands an event to a program that listens only after every rule ran, so the lock exists before any desktop or sound server hears of the GPU. The rule depends on udev, never on an init.
 - A second rule runs `baton_host refresh` whenever a node with a device file appears below the slot of
   the GPU, so a node of a driver that probes late is locked before any program hears of it.
-- The activation admits an application that a rebuild adds to a lock that already stands.
+- The activation admits an application that a rebuild adds to a lock that already exists.
 - The members of `baton.group` run `baton_host acquire`, `release` and `status` through sudo without a
   password, and nothing else of the helper.
 - `baton.program` is the path of `baton`, wrapped with the paths of sudo and of `baton_host`. A module
   of another project adds its application to `baton.locks.<lock>.applications` and starts its program
   with `${config.baton.program} run --lock <lock> --application <application> -- <program>`.
 
-A daemon that holds a GPU for as long as it runs, such as `nvidia-persistenced`, is denied a locked GPU
+A daemon that uses a GPU for as long as it runs, such as `nvidia-persistenced`, is denied a locked GPU
 like every other process. The persistence of a locked NVIDIA GPU is therefore off unless its owner sets
 it.
 
 ## The tree
 
-baton has one family of the stack, `lock`, the mutex around a GPU. The product `baton` composes it
-into the two programs.
+The family `lock` is the mutex around a GPU, the family `process` starts programs, and the product `baton` composes both into the two programs.
 
 ### The core
 
-Every concept is a crate of its own below `crates/stack/lock/core`.
+Every concept is a crate of its own below `crates/lock/core`.
 
-| Crate | What it holds |
+| Crate | What it contains |
 |---|---|
 | `name` | `LockName`, the name of a lock, and `ApplicationName`, the name of an eligible application, both of letters, digits, `_` and `-` and never starting with `-`, and a lock never named `host` |
-| `device/address` | `DeviceAddress`, the PCI address of a GPU, its domain, bus, slot and function, and the slot that holds every function of the card |
+| `device/address` | `DeviceAddress`, the PCI address of a GPU, its domain, bus, slot and function, and the slot that contains every function of the card |
 | `device/file` | `DeviceFile`, the kind, the major and the minor of a device file of a GPU |
 | `graphics/user` | `GraphicsUser`, a process with its identifier and its command, or a console of the kernel with its number |
 | `demand` | `GraphicsDemand`, the demand of an eligible application with the process that waits for it |
 | `graphics/lock` | `GraphicsLock`, the aggregate of a lock, its index in the maps, its GPUs, its eligible applications, its default owner, its owner, its queue of demands, the consoles it unbound and whether the GPU is passed through, with the decisions of the domain on a demand and a release |
 
-`GraphicsLock` holds the invariants. Its owner and its default owner are eligible, it has one owner at
+`GraphicsLock` enforces the invariants. Its owner and its default owner are eligible, it has one owner at
 most, its demands come in the order they were made and one per process, and a demand of an
 application that is not eligible is refused.
 
 ### The application
 
-`crates/stack/lock/application` holds the commands, the queries, two application services and the
+`crates/lock/application` contains the commands, the queries, two application services and the
 ports.
 
 The commands are `Enclosure`, `Admission`, `Dismissal`, `Acquisition`, `Release`, `Refresh`,
@@ -356,19 +345,19 @@ without a privilege.
 | `DeviceProgram` | installs the device program at the root of the unified hierarchy once, finds it again in a later run, and writes the map of the devices and the map of the permissions |
 | `DeviceTree` | reads a GPU in sysfs, its functions, its device files, its consoles and its driver, unbinds and binds its consoles, and hands it to vfio-pci and back |
 | `ControlGroup` | creates and removes the cgroup of an application, reads its identifier and whether it is populated, moves a process into it, and moves the helper into its own cgroup |
-| `LockRecord` | loads and stores a lock under `/run`, lists the locks, and holds the records exclusively while a request changes them |
-| `TaskTable` | finds every process that holds a device file with its cgroup and its command, tells whether a process lives, and ends one with `SIGTERM` or `SIGKILL` |
+| `LockRecord` | loads and stores a lock under `/run`, lists the locks, and leases the records exclusively while a request changes them |
+| `TaskTable` | finds every process with an open device file, with its cgroup and its command, tells whether a process lives, and ends one with `SIGTERM` or `SIGKILL` |
 | `Pause` | waits one interval, so a wait is always an interval of an option, never a fixed wait |
 | `HostHelper` | runs `baton_host` with a request through the elevation program, for the program without a privilege |
 | `ProgramRunner` | starts the program of a run as a child, forwards a signal that ends the guard to it and waits for its end |
 
 ### The adapters
 
-Every adapter is named for its port and its technology below `crates/stack/lock/adapter`.
+Every adapter is named for its port and its technology below `crates/lock/infrastructure`.
 
 | Crate | What fills the port |
 |---|---|
-| `device/program/berkeley_packet_filter` | the system call `bpf` through the safe API of the crate `berkeley_packet_filter`, with no libbpf and no compiler, so baton holds no `unsafe` |
+| `device/program/berkeley_packet_filter` | the system call `bpf` through the safe API of the crate `berkeley_packet_filter`, with no libbpf and no compiler, so baton contains no `unsafe` |
 | `device/tree/system_file_system` | sysfs, `/proc/driver/nvidia`, the console mapping of `con2fbmap` and `nvidia-smi` for the persistence and the drain of an NVIDIA GPU |
 | `control_group/unified_hierarchy` | the files of cgroup v2 below its mount |
 | `lock_record/file_system` | a file of JSON per lock under the directory of the records, with `flock` through rustix |
@@ -379,7 +368,7 @@ Every adapter is named for its port and its technology below `crates/stack/lock/
 
 ### The product
 
-`crates/products/baton/presentation` holds the two programs.
+`crates/baton/presentation` contains the two programs.
 
 - `host` is `baton_host`. It parses a request, composes every adapter of `LockAdministration`,
   dispatches one command or query, and prints its outcome.

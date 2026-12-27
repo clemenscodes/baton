@@ -1,0 +1,15 @@
+[package]
+name = "lock_infrastructure_control_group_unified_hierarchy"
+version.workspace = true
+edition.workspace = true
+publish.workspace = true
+
+[lib]
+path = "src/lib.rs"
+
+[lints]
+workspace = true
+
+[dependencies]
+domain_driven_design_core.workspace = true
+lock_application.workspace = true

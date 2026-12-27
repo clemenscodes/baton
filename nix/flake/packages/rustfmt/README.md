@@ -81,8 +81,8 @@ let expectation =
 
 The left-hand side is formatted before its right-hand side and does not break to make room for
 it, so where the left-hand side fills its line, as a long type of a `let` does, the right-hand side
-lets that line grow past `max_width` even where breaking the left-hand side would have kept it
-within.
+lets that line grow past `max_width` even where breaking the left-hand side would have made it
+fit.
 
 rustfmt is a tool of the compiler: it links against the crates of rustc, so it builds only with
 the very compiler it formats for. The package therefore builds it from the source tarball of that
@@ -92,16 +92,16 @@ from `rust-toolchain.toml`, and the hash of the tarball pins that version, so a 
 a new hash and a patch that still applies. The tests of rustfmt run under nextest, and every test
 ends after 20 seconds.
 
-The overlay `nix/flake/overlays` holds it as `rust-formatter`. The dev shell puts it before the
+The overlay `nix/flake/overlays` provides it as `rust-formatter`. The dev shell puts it before the
 toolchain on `PATH` and names it in `RUSTFMT`, and the check `rustfmt` formats with it, both with
 the options of `rustfmt.toml` at the root.
 
 Its `rustfmt --version` prints `rustfmt 1.9.0` without the hash and the date of the commit, which
-the build of rustfmt reads from git and the tarball does not carry.
+the build of rustfmt reads from git and the tarball does not contain.
 
 ## A new release of Rust
 
-The patch carries over to a new release of `rust-toolchain.toml` like this:
+The patch moves to a new release of `rust-toolchain.toml` like this:
 
 1. Replace the hash of the tarball in `default.nix` with the one `nix store prefetch-file
    https://static.rust-lang.org/dist/rustc-<version>-src.tar.gz` prints.
@@ -112,7 +112,7 @@ The patch carries over to a new release of `rust-toolchain.toml` like this:
    `src/patterns.rs` where a `PatField` is rewritten, in `src/config/options.rs` and
    `src/config/mod.rs` beside `overflow_delimited_expr`, and in `Configurations.md`.
 3. Write the patch anew with `git diff --no-index --no-prefix a/src/tools/rustfmt
-   b/src/tools/rustfmt` from a directory that holds the unpatched copy at `a/src/tools/rustfmt` and
+   b/src/tools/rustfmt` from a directory that contains the unpatched copy at `a/src/tools/rustfmt` and
    the patched one at `b/src/tools/rustfmt`, so its paths are the ones the tarball has.
 4. Build the package. Its build runs the tests of rustfmt, among them the pairs
    `tests/source/configs/assignment_rhs_break` and `tests/target/configs/assignment_rhs_break`.

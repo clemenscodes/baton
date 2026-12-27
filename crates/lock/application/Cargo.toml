@@ -1,0 +1,20 @@
+[package]
+name = "lock_application"
+version.workspace = true
+edition.workspace = true
+publish.workspace = true
+
+[lib]
+path = "src/lib.rs"
+
+[lints]
+workspace = true
+
+[dependencies]
+domain_driven_design_core.workspace = true
+lock_core_demand.workspace = true
+lock_core_device_address.workspace = true
+lock_core_device_file.workspace = true
+lock_core_graphics_lock.workspace = true
+lock_core_graphics_user.workspace = true
+lock_core_name.workspace = true

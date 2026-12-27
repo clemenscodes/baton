@@ -3,7 +3,7 @@
   craneLibrary,
   endToEnd,
   environment,
-  features ? [ ],
+  features,
   inputs,
   lib,
   name,

@@ -1,0 +1,3 @@
+{
+  name = "lock_core_graphics_user";
+}

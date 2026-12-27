@@ -1,0 +1,15 @@
+$schema: '../../../../.moon/cache/schemas/project.json'
+
+id: 'baton_presentation_command_line_interface'
+language: 'rust'
+stack: 'systems'
+layer: 'application'
+tags: ['crate', 'baton', 'presentation']
+
+dependsOn:
+  - 'lock_infrastructure_host_helper_elevation_program'
+  - 'lock_infrastructure_program_runner_spawner'
+  - 'lock_application'
+  - 'process_infrastructure_spawner_standard_library'
+  - id: 'process_infrastructure_spawner_transcript'
+    scope: 'development'

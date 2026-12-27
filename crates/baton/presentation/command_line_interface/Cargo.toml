@@ -1,0 +1,23 @@
+[package]
+name = "baton_presentation_command_line_interface"
+version.workspace = true
+edition.workspace = true
+publish.workspace = true
+
+[[bin]]
+name = "baton"
+path = "src/main.rs"
+
+[lints]
+workspace = true
+
+[dependencies]
+clap.workspace = true
+domain_driven_design_core.workspace = true
+lock_infrastructure_host_helper_elevation_program.workspace = true
+lock_infrastructure_program_runner_spawner.workspace = true
+lock_application.workspace = true
+process_infrastructure_spawner_standard_library.workspace = true
+
+[dev-dependencies]
+process_infrastructure_spawner_transcript.workspace = true

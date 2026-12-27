@@ -1,0 +1,20 @@
+[package]
+name = "lock_infrastructure_program_runner_spawner"
+version.workspace = true
+edition.workspace = true
+publish.workspace = true
+
+[lib]
+path = "src/lib.rs"
+
+[lints]
+workspace = true
+
+[dependencies]
+signal-hook.workspace = true
+domain_driven_design_core.workspace = true
+lock_application.workspace = true
+process_core_invocation.workspace = true
+
+[dev-dependencies]
+process_infrastructure_spawner_transcript.workspace = true

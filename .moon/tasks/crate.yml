@@ -11,13 +11,25 @@ tasks:
   sources:
     toolchain: 'system'
     command: 'noop'
-    inputs:
+    inputs: &source_inputs
       - 'Cargo.toml'
       - '*.rs'
       - 'src/**/*'
     deps:
       - target: '^production:sources'
         cacheStrategy: 'hash'
+
+  documents:
+    toolchain: 'system'
+    command: 'noop'
+    inputs:
+      - 'README.md'
+      - 'assets/**/*'
+      - 'book.toml'
+      - 'docs/**/*'
+      - 'moon.yml'
+      - 'nix/**/*'
+      - 'tests/**/*'
 
   nix/build/crate:
     toolchain: 'system'
@@ -33,24 +45,11 @@ tasks:
         cacheStrategy: 'hash'
       - target: 'workspace:cargo_setting'
         cacheStrategy: 'hash'
-    inputs:
-      - 'tests/**/*'
-
-  nix/build/vocabulary:
-    toolchain: 'system'
-    options:
-      runInCI: false
-    command: 'nix build --no-link --print-build-logs .#checks.x86_64-linux.vocabulary-$project'
-    deps:
-      - target: 'gates_vocabulary_gate:sources'
-        cacheStrategy: 'hash'
-      - target: 'workspace:flake'
-        cacheStrategy: 'hash'
-      - target: 'workspace:cargo_setting'
-        cacheStrategy: 'hash'
-    inputs:
-      - '**/*.rs'
+    inputs: &test_inputs
       - 'Cargo.toml'
+      - '*.rs'
+      - 'src/**/*'
+      - 'tests/**/*'
 
   nix/build/coverage:
     toolchain: 'system'
@@ -62,14 +61,11 @@ tasks:
         cacheStrategy: 'hash'
       - target: '^development:sources'
         cacheStrategy: 'hash'
-      - target: 'workspace:coverage_sources'
-        cacheStrategy: 'hash'
       - target: 'workspace:flake'
         cacheStrategy: 'hash'
       - target: 'workspace:cargo_setting'
         cacheStrategy: 'hash'
-    inputs:
-      - 'tests/**/*'
+    inputs: *test_inputs
 
   cargo/build/crate:
     toolchain: 'system'
@@ -85,7 +81,7 @@ tasks:
         cacheStrategy: 'hash'
       - target: 'workspace:cargo_setting'
         cacheStrategy: 'hash'
-    inputs: []
+    inputs: *source_inputs
 
   cargo/crate:
     toolchain: 'system'
@@ -100,30 +96,11 @@ tasks:
         cacheStrategy: 'hash'
       - target: '^development:sources'
         cacheStrategy: 'hash'
-    inputs:
-      - 'tests/**/*'
+    inputs: *test_inputs
 
-  cargo/vocabulary:
+  cargo/coverage:
     toolchain: 'system'
-    command: 'cargo run --release --locked --package gates_vocabulary_gate -- $projectSource'
-    env:
-      CARGO_TARGET_DIR: '$workspaceRoot/target/moon/tool'
-    options:
-      envOverride: true
-    deps:
-      - target: 'gates_vocabulary_gate:sources'
-        cacheStrategy: 'hash'
-      - target: 'workspace:toolchain'
-        cacheStrategy: 'hash'
-      - target: 'workspace:cargo_setting'
-        cacheStrategy: 'hash'
-    inputs:
-      - '**/*.rs'
-      - 'Cargo.toml'
-
-  cargo/coverage/report:
-    toolchain: 'system'
-    command: '$workspaceRoot/target/moon/tool/release/tool_coverage measure $workspaceRoot/target/moon/coverage/$project.json cargo build --tests --locked --message-format json-render-diagnostics --package $project -- cargo nextest run --locked --profile debug --package $project --no-tests=warn'
+    command: 'gates coverage $project'
     env:
       CARGO_TARGET_DIR: '$workspaceRoot/target/moon/coverage'
       NEXTEST_SHOW_PROGRESS: 'counter'
@@ -134,26 +111,11 @@ tasks:
         cacheStrategy: 'hash'
       - target: '^development:sources'
         cacheStrategy: 'hash'
-      - target: 'workspace:coverage_program'
-        cacheStrategy: 'hash'
       - target: 'workspace:toolchain'
         cacheStrategy: 'hash'
       - target: 'workspace:cargo_setting'
         cacheStrategy: 'hash'
-    inputs:
-      - 'tests/**/*'
-    outputs:
-      - '/target/moon/coverage/$project.json'
-
-  cargo/coverage:
-    toolchain: 'system'
-    command: '$workspaceRoot/target/moon/tool/release/tool_coverage $workspaceRoot/target/moon/coverage/$project.json'
-    deps:
-      - target: '~:cargo/coverage/report'
-        cacheStrategy: 'hash'
-      - target: 'workspace:coverage_program'
-        cacheStrategy: 'hash'
-    inputs: []
+    inputs: *test_inputs
 
   pure:
     options:
@@ -161,12 +123,10 @@ tasks:
     inputs: []
     deps:
       - '~:nix/build/crate'
-      - '~:nix/build/vocabulary'
       - '~:nix/build/coverage'
 
   ci:
     inputs: []
     deps:
       - '~:cargo/crate'
-      - '~:cargo/vocabulary'
       - '~:cargo/coverage'

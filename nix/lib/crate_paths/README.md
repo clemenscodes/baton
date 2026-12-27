@@ -15,8 +15,8 @@ The `nix/default.nix` of a crate names by hand only what Cargo does not name:
   its `build.rs`, the shaders that build script reads, or `.cargo/config.toml` for the browser.
   Every crate that reaches the crate receives these paths as well, because it compiles the crate
   too.
-- `testPaths`, what the tests of the crate read, such as its `tests` or the content under
-  `crates/products/dusk_requiem/presentation/simulation/assets`. Only the checks of the crate itself receive them.
+- `testPaths`, what the tests of the crate read, such as its `tests` or the `assets` of a
+  program. Only the checks of the crate itself receive them.
 
 `nix/flake/default.nix` sets the result as the `paths` of every crate, which `nix/lib/crate_source`
 and the check `vocabulary-<crate>` cut out of the tree.

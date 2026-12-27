@@ -1,6 +1,6 @@
 {
   fetchFromGitHub,
-  languageServer,
+  nixpkgs-rust-analyzer,
   rustPlatform,
 }:
 let
@@ -13,7 +13,7 @@ let
     hash = "sha256-PBg7irtsrwz2AyXG8sv4FKVMmNo2UBLcXvMDVmNBzl8=";
   };
 in
-languageServer.overrideAttrs {
+nixpkgs-rust-analyzer.overrideAttrs {
   inherit version;
   src = source;
   cargoDeps = rustPlatform.fetchCargoVendor {

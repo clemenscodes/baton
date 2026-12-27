@@ -1,10 +1,5 @@
 [profile.default]
-default-filter = """
-not (
-  package(=gates_coverage_adapter_process)
-  | package(=stack_process_adapter_spawner_standard_library)
-)
-"""
+default-filter = "not package(=process_infrastructure_spawner_standard_library)"
 
 [profile.debug]
 fail-fast = true

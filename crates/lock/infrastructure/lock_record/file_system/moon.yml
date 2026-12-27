@@ -1,0 +1,16 @@
+$schema: '../../../../../.moon/cache/schemas/project.json'
+
+id: 'lock_infrastructure_lock_record_file_system'
+language: 'rust'
+stack: 'systems'
+layer: 'library'
+tags: ['crate', 'lock', 'infrastructure']
+
+dependsOn:
+  - 'lock_application'
+  - 'lock_core_demand'
+  - 'lock_core_device_address'
+  - 'lock_core_device_file'
+  - 'lock_core_graphics_lock'
+  - 'lock_core_graphics_user'
+  - 'lock_core_name'

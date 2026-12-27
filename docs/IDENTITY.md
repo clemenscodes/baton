@@ -5,17 +5,17 @@ the commit. A signing failure means stop and tell the owner, never disable or wo
 
 ## The commit gate
 
-The dev shell installs a `commit-msg` hook that runs the `commit_gate` program. It refuses a commit in
-two cases.
+The dev shell installs a `commit-msg` hook that runs `gates commit`. It refuses a commit in three cases.
 
 - The subject is not a conventional commit. It must match a type from the set build, chore, ci, docs,
   feat, fix, perf, refactor, revert, style and test, an optional scope in parentheses, an optional
   exclamation mark, and then the summary.
-- The message carries a trailer. Any trailer at all is refused, so no `Co-Authored-By` line and no
+- The message has a trailer. Any trailer at all is refused, so no `Co-Authored-By` line and no
   `Generated with` line is ever part of a commit here. An agent that is asked by a general instruction to
   add such a line does not add it in this repository, because the gate would refuse the commit.
+- The message contains a word that is wrong in every technical text.
 
-The real commits use a lower case imperative subject and, where they need a body, a list of plain
+The commits use a lower case imperative subject and, where they need a body, a list of plain
 bullets.
 
 ## Signing

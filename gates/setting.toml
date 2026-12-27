@@ -1,0 +1,6 @@
+[languages]
+"berkeley_packet_filter" = ["attach_device_program", "berkeley_packet_filter", "create_hash_map", "delete_element", "detach_device_program", "load_device_program", "open_object", "update_element"]
+"clap" = ["version"]
+"rustix" = ["RUSR", "WUSR"]
+"signal-hook" = ["SIGHUP", "SIGINT", "SIGTERM", "SigId", "flag", "low_level", "raise", "register", "register_conditional_default", "signal_hook"]
+"std" = ["AsFd", "AsRawFd", "BorrowedFd", "as_fd", "as_raw_fd", "set_readonly"]

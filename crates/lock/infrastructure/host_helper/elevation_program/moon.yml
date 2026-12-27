@@ -1,0 +1,13 @@
+$schema: '../../../../../.moon/cache/schemas/project.json'
+
+id: 'lock_infrastructure_host_helper_elevation_program'
+language: 'rust'
+stack: 'systems'
+layer: 'library'
+tags: ['crate', 'lock', 'infrastructure']
+
+dependsOn:
+  - 'lock_application'
+  - 'process_core_invocation'
+  - id: 'process_infrastructure_spawner_transcript'
+    scope: 'development'

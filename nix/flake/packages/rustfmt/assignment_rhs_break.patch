@@ -130,7 +130,7 @@ index 00f9c3f..f458780 100644
 +pub enum AssignmentRhsBreak {
 +    /// Use the heuristics of rustfmt, which often move the right-hand side to the next line.
 +    Heuristic,
-+    /// Keep a right-hand side that ends in a delimited expression, such as a call, a tuple, a
++    /// Leave a right-hand side that ends in a delimited expression, such as a call, a tuple, a
 +    /// struct literal, an array or a macro call, or in a delimited type, such as generic
 +    /// arguments, a tuple or a slice, on the line of the left-hand side and break inside its
 +    /// trailing delimiter.
@@ -215,7 +215,7 @@ index 8a3674b..e65b3a5 100644
                  (Ok(ref orig_rhs), Ok(ref new_rhs))
 -                    if prefer_next_line(orig_rhs, new_rhs, rhs_tactics) =>
 +                    if prefer_next_line(orig_rhs, new_rhs, rhs_tactics)
-+                        && !keeps_trailing_delimiter(context, rhs_kind, orig_rhs) =>
++                        && !spans_trailing_delimiter(context, rhs_kind, orig_rhs) =>
                  {
                      Ok(format!("{new_indent_str}{new_rhs}"))
                  }
@@ -277,9 +277,9 @@ index 8a3674b..e65b3a5 100644
 +
 +/// Returns true if `assignment_rhs_break` is `TrailingDelimiter`, the rhs ends in a delimited
 +/// expression or type and `orig_rhs`, the rhs formatted on the line of the lhs, opens that delimiter at
-+/// the end of its first line, closes it on its last line and holds at least one line between
++/// the end of its first line, closes it on its last line and has at least one line between
 +/// them, so an empty `()` never breaks.
-+fn keeps_trailing_delimiter(
++fn spans_trailing_delimiter(
 +    context: &RewriteContext<'_>,
 +    rhs_kind: &RhsAssignKind<'_>,
 +    orig_rhs: &str,

@@ -1,0 +1,10 @@
+$schema: '../../../../.moon/cache/schemas/project.json'
+
+id: 'lock_core_demand'
+language: 'rust'
+stack: 'systems'
+layer: 'library'
+tags: ['crate', 'lock', 'domain']
+
+dependsOn:
+  - 'lock_core_name'

@@ -21,6 +21,11 @@
           },
           {
             "type": "command",
+            "command": "\"$CLAUDE_PROJECT_DIR\"/.claude/hooks/moon-ci-relation-rule.sh",
+            "statusMessage": "Relation rule of moon ci --downstream deep --include-relations"
+          },
+          {
+            "type": "command",
             "command": "\"$CLAUDE_PROJECT_DIR\"/.claude/hooks/test-time-bound-rule.sh",
             "statusMessage": "Time bound of tests"
           }

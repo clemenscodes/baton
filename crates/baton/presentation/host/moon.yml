@@ -1,0 +1,17 @@
+$schema: '../../../../.moon/cache/schemas/project.json'
+
+id: 'baton_presentation_host'
+language: 'rust'
+stack: 'systems'
+layer: 'application'
+tags: ['crate', 'baton', 'presentation']
+
+dependsOn:
+  - 'lock_infrastructure_control_group_unified_hierarchy'
+  - 'lock_infrastructure_device_program_berkeley_packet_filter'
+  - 'lock_infrastructure_device_tree_system_file_system'
+  - 'lock_infrastructure_lock_record_file_system'
+  - 'lock_infrastructure_pause_standard_library'
+  - 'lock_infrastructure_task_table_process_file_system'
+  - 'lock_application'
+  - 'process_infrastructure_spawner_standard_library'

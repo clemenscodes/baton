@@ -21,22 +21,23 @@ let
     ;
   setting = config.baton;
   flakePackages = self.packages.${pkgs.stdenv.hostPlatform.system};
-  hostWrapper = pkgs.writeShellScriptBin "baton_host" ''
-    export PATH=${lib.makeBinPath [ pkgs.fbset ]}:/run/current-system/sw/bin
-    exec ${setting.hostPackage}/bin/baton_host "$@"
-  '';
+  hostWrapper = pkgs.writeShellApplication {
+    name = "baton_host";
+    text = ''
+      export PATH=${lib.makeBinPath [ pkgs.fbset ]}:/run/current-system/sw/bin
+      exec ${setting.hostPackage}/bin/baton_host "$@"
+    '';
+  };
   hostProgram = "${hostWrapper}/bin/baton_host";
   elevationProgram = "/run/wrappers/bin/sudo";
-  program =
-    pkgs.runCommand "baton"
-      {
-        nativeBuildInputs = [ pkgs.makeWrapper ];
-      }
-      ''
-        makeWrapper ${setting.package}/bin/baton $out/bin/baton \
-          --set-default BATON_ELEVATION_PROGRAM ${elevationProgram} \
-          --set-default BATON_HOST_PROGRAM ${hostProgram}
-      '';
+  program = pkgs.writeShellApplication {
+    name = "baton";
+    text = ''
+      export BATON_ELEVATION_PROGRAM="''${BATON_ELEVATION_PROGRAM-${elevationProgram}}"
+      export BATON_HOST_PROGRAM="''${BATON_HOST_PROGRAM-${hostProgram}}"
+      exec ${setting.package}/bin/baton "$@"
+    '';
+  };
   lockApplications =
     lock: unique (lock.applications ++ optional (lock.defaultOwner != null) lock.defaultOwner);
   admissionLines =
@@ -47,29 +48,50 @@ let
         yieldingFlag = if lock.yieldingDefaultOwner then " --yielding" else "";
         defaultFlag = if application == lock.defaultOwner then " --default-owner${yieldingFlag}" else "";
       in
-      "${hostProgram} admit --lock ${escapeShellArg lockName} --application ${escapeShellArg application}${defaultFlag} 2>/dev/null || true"
+      ''
+        if ! ${hostProgram} admit --lock ${escapeShellArg lockName} --application ${escapeShellArg application}${defaultFlag}; then
+          echo "The lock ${lockName} did not admit the application ${application}." >&2
+        fi
+      ''
     ) (lockApplications lock);
+  presenceLines = lockName: ''
+    lock_presence=false
+    status_text="$(${hostProgram} status)"
+    if grep --quiet --line-regexp ${escapeShellArg "lock ${lockName}"} <<< "$status_text"; then
+      lock_presence=true
+    fi
+  '';
   enclosureProgram =
     lockName: lock:
-    pkgs.writeShellScript "baton-enclosure-${lockName}" ''
-      if ${hostProgram} users --lock ${escapeShellArg lockName} >/dev/null 2>&1; then
-        exec ${hostProgram} refresh
-      fi
-      ${hostProgram} enclose --lock ${escapeShellArg lockName} --device ${escapeShellArg lock.device} >/dev/null
-      ${admissionLines lockName lock}
-    '';
+    pkgs.writeShellApplication {
+      name = "baton-enclosure-${lockName}";
+      runtimeInputs = [ pkgs.gnugrep ];
+      text = ''
+        ${presenceLines lockName}
+        if "$lock_presence"; then
+          exec ${hostProgram} refresh
+        fi
+        ${hostProgram} enclose --lock ${escapeShellArg lockName} --device ${escapeShellArg lock.device}
+        ${admissionLines lockName lock}
+      '';
+    };
   admissionProgram =
     lockName: lock:
-    pkgs.writeShellScript "baton-admission-${lockName}" ''
-      if ${hostProgram} users --lock ${escapeShellArg lockName} >/dev/null 2>&1; then
-        ${admissionLines lockName lock}
-      fi
-    '';
+    pkgs.writeShellApplication {
+      name = "baton-admission-${lockName}";
+      runtimeInputs = [ pkgs.gnugrep ];
+      text = ''
+        ${presenceLines lockName}
+        if "$lock_presence"; then
+          ${admissionLines lockName lock}
+        fi
+      '';
+    };
   slotText = device: lib.head (lib.splitString "." device);
   udevLines =
     lockName: lock:
     concatStringsSep "\n" [
-      ''ACTION=="add|bind", SUBSYSTEM=="pci", KERNEL=="${lock.device}", DRIVER=="?*", DRIVER!="vfio-pci", RUN+="${enclosureProgram lockName lock}"''
+      ''ACTION=="add|bind", SUBSYSTEM=="pci", KERNEL=="${lock.device}", DRIVER=="?*", DRIVER!="vfio-pci", RUN+="${lib.getExe (enclosureProgram lockName lock)}"''
       ''ACTION=="add", KERNELS=="${slotText lock.device}.*", ENV{DEVNAME}=="?*", RUN+="${hostProgram} refresh"''
     ];
   lockType = types.submodule {
@@ -77,7 +99,7 @@ let
       device = mkOption {
         type = types.strMatching "[0-9a-f]{4}:[0-9a-f]{2}:[0-9a-f]{2}\\.[0-7]";
         example = "0000:03:00.0";
-        description = "The PCI address of the GPU the lock holds, with every function of its slot.";
+        description = "The PCI address of the GPU under the lock, with every function of its slot.";
       };
       applications = mkOption {
         type = types.listOf types.str;
@@ -92,7 +114,7 @@ let
         type = types.nullOr types.str;
         default = null;
         example = "desktop";
-        description = "The eligible application that holds the lock whenever no other does, the desktop on a system with a single GPU.";
+        description = "The eligible application that owns the lock whenever no other application does, the desktop on a system with a single GPU.";
       };
       yieldingDefaultOwner = mkOption {
         type = types.bool;
@@ -174,7 +196,7 @@ in
     services.udev.extraRules = concatStringsSep "\n" (mapAttrsToList udevLines setting.locks);
     system.activationScripts.baton = {
       text = concatStringsSep "\n" (
-        mapAttrsToList (lockName: lock: "${admissionProgram lockName lock}") setting.locks
+        mapAttrsToList (lockName: lock: lib.getExe (admissionProgram lockName lock)) setting.locks
       );
       deps = [ ];
     };

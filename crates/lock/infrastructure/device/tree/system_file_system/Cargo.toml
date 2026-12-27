@@ -1,0 +1,23 @@
+[package]
+name = "lock_infrastructure_device_tree_system_file_system"
+version.workspace = true
+edition.workspace = true
+publish.workspace = true
+
+[lib]
+path = "src/lib.rs"
+
+[lints]
+workspace = true
+
+[dependencies]
+rustix.workspace = true
+domain_driven_design_core.workspace = true
+lock_application.workspace = true
+lock_core_device_address.workspace = true
+lock_core_device_file.workspace = true
+lock_core_graphics_user.workspace = true
+process_core_invocation.workspace = true
+
+[dev-dependencies]
+process_infrastructure_spawner_transcript.workspace = true

@@ -1,0 +1,3 @@
+{
+  name = "lock_infrastructure_pause_standard_library";
+}

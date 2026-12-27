@@ -1,0 +1,13 @@
+$schema: '../../../../../.moon/cache/schemas/project.json'
+
+id: 'lock_infrastructure_program_runner_spawner'
+language: 'rust'
+stack: 'systems'
+layer: 'library'
+tags: ['crate', 'lock', 'infrastructure']
+
+dependsOn:
+  - 'lock_application'
+  - 'process_core_invocation'
+  - id: 'process_infrastructure_spawner_transcript'
+    scope: 'development'

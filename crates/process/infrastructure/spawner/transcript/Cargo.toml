@@ -1,0 +1,15 @@
+[package]
+name = "process_infrastructure_spawner_transcript"
+version.workspace = true
+edition.workspace = true
+publish.workspace = true
+
+[lib]
+path = "src/lib.rs"
+
+[lints]
+workspace = true
+
+[dependencies]
+domain_driven_design_core.workspace = true
+process_core_invocation.workspace = true

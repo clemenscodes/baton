@@ -1,9 +1,19 @@
-# The development shell of baton
+# baton
 
-The one shell that holds every tool baton is built and checked with: the pinned Rust toolchain, the
-rust-analyzer of `nix/flake/packages/rust_analyzer` before the one of the toolchain, moon,
-cargo-nextest, the Nix formatter, statix and deadnix. Entering it installs the commit gate and runs `moon sync`, which brings the projects and the hooks of moon
-in line with the workspace and writes the schemas of its configuration under `.moon/cache/schemas`, where
-`.vscode/settings.json` points the YAML extension. moon reads the history of git, so `moon sync` fails
-until the first commit exists, and the shell prints its error. Enter it with
-`nix develop`. An editor reaches its tools through direnv, as the scripts under `.vscode` do.
+The dev shell of the repository, entered with `nix develop`. It has the Rust toolchain of
+`rust-toolchain.toml`, moon, nextest, LLVM for the coverage, the formatter of the flake, jq, and
+`gates` with every tool `gates check` calls: nixfmt, statix, deadnix, shellcheck and mdbook.
+
+On every entry it installs `gates commit` as the hook `commit-msg` of git, and it runs
+`moon sync`, because `.moon/workspace.yml` turns the sync of the pipeline off: so the schemas under
+`.moon/cache/schemas` that every configuration of moon names in its `$schema` exist.
+
+It puts the rustfmt of `nix/flake/packages/rustfmt` before the toolchain on `PATH` and names it in
+`RUSTFMT`, so `rustfmt`, `cargo fmt` and rust-analyzer know the option `assignment_rhs_break` that
+`rustfmt.toml` sets, as `docs/TOOLCHAIN.md` states.
+
+It names `test-processes`, the runner of `nix/flake/packages/test_processes`, in
+`NATIVE_TEST_RUNNER`, which the `moon.yml` of every native end-to-end crate hands to cargo as its
+`CARGO_TARGET_X86_64_UNKNOWN_LINUX_GNU_RUNNER`, the runner its check names in Nix.
+
+`.envrc` at the root enters this shell through nix-direnv and watches every `.nix` file under `nix`.

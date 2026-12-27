@@ -38,7 +38,7 @@ unsafe_code = "forbid"
 name = "baton"
 
 [workspace.dependencies]
-rust_harness_gates = { git = "ssh://git@github.com/clemenscodes/rust-harness-gates" }
+rust_harness_gates = { git = "https://github.com/clemenscodes/rust-harness-gates" }
 domain_driven_design_core = { git = "https://github.com/clemenscodes/ddd" }
 berkeley_packet_filter = { git = "https://github.com/clemenscodes/berkeley_packet_filter", rev = "8143aca9c24114cb0d9f5eb9f49e212d0a5625c9" }
 rustix = { version = "=1.1.2", features = ["fs", "process", "std"] }

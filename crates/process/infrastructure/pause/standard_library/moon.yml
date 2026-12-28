@@ -1,0 +1,10 @@
+$schema: '../../../../../.moon/cache/schemas/project.json'
+
+id: 'process_infrastructure_pause_standard_library'
+language: 'rust'
+stack: 'systems'
+layer: 'library'
+tags: ['crate', 'process', 'infrastructure']
+
+dependsOn:
+  - 'process_application'

@@ -2,7 +2,7 @@ pub mod mode;
 
 use crate::RequestError;
 use crate::acquisition::mode::AcquisitionMode;
-use domain_driven_design_core::layer::{ApplicationLayer, Layer};
+use domain_driven_design_application::layer::{ApplicationLayer, Layer};
 use lock_core_name::{ApplicationName, LockName};
 
 #[derive(Clone, Debug, PartialEq, Eq, Hash, PartialOrd, Ord)]
@@ -18,11 +18,19 @@ impl Layer for Acquisition {
 }
 
 impl Acquisition {
-    pub fn lock_name(&self) -> &LockName {
+    pub fn lock_text(&self) -> &str {
+        self.lock_name.text()
+    }
+
+    pub fn application_text(&self) -> &str {
+        self.application_name.text()
+    }
+
+    pub(crate) fn lock_name(&self) -> &LockName {
         &self.lock_name
     }
 
-    pub fn application_name(&self) -> &ApplicationName {
+    pub(crate) fn application_name(&self) -> &ApplicationName {
         &self.application_name
     }
 
@@ -73,8 +81,8 @@ mod tests {
         ))
         .unwrap();
 
-        assert_eq!(acquisition.lock_name().text(), "rtx3080");
-        assert_eq!(acquisition.application_name().text(), "winix");
+        assert_eq!(acquisition.lock_text(), "rtx3080");
+        assert_eq!(acquisition.application_text(), "winix");
         assert_eq!(acquisition.waiter_identifier(), 7);
         assert_eq!(acquisition.acquisition_mode(), acquisition_mode);
     }
@@ -90,7 +98,8 @@ mod tests {
             acquisition_mode,
         ));
 
-        assert!(matches!(outcome, Err(RequestError::Name { .. })));
+        let text = outcome.unwrap_err().to_string();
+        assert!(text.starts_with("`--force` is no name of an application"));
     }
 
     #[test]
@@ -102,6 +111,7 @@ mod tests {
             AcquisitionMode::default(),
         ));
 
-        assert!(matches!(outcome, Err(RequestError::Name { .. })));
+        let text = outcome.unwrap_err().to_string();
+        assert!(text.starts_with("`--lock` is no name of a lock"));
     }
 }

@@ -1,6 +1,6 @@
-use domain_driven_design_core::port::DrivenPort;
-use lock_core_device_file::DeviceFile;
-use lock_core_graphics_user::GraphicsUser;
+use crate::device::file::DeviceFile;
+use crate::graphics_user::GraphicsUser;
+use domain_driven_design_application::port::DrivenPort;
 use std::error;
 
 pub trait TaskTable: DrivenPort {

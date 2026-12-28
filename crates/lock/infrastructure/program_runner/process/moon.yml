@@ -1,0 +1,11 @@
+$schema: '../../../../../.moon/cache/schemas/project.json'
+
+id: 'lock_infrastructure_program_runner_process'
+language: 'rust'
+stack: 'systems'
+layer: 'library'
+tags: ['crate', 'lock', 'infrastructure']
+
+dependsOn:
+  - 'lock_application'
+  - 'process_application'

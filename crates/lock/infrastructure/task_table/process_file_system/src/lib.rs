@@ -8,12 +8,13 @@ pub use error::TaskTableError;
 pub use signal_call::{SignalCall, SignalKind};
 pub use system_signal::SystemSignal;
 
-use domain_driven_design_core::adapter::Adapter;
-use domain_driven_design_core::layer::{InfrastructureLayer, Layer};
-use domain_driven_design_core::port::{DrivenPort, Port};
+use domain_driven_design_application::adapter::Adapter;
+use domain_driven_design_application::layer::{InfrastructureLayer, Layer};
+use domain_driven_design_application::port::{DrivenPort, Port};
+use lock_application::device::file::DeviceFile;
+use lock_application::device::file::device_kind::DeviceKind;
+use lock_application::graphics_user::GraphicsUser;
 use lock_application::task_table::TaskTable as TaskTablePort;
-use lock_core_device_file::{DeviceFile, DeviceKind};
-use lock_core_graphics_user::GraphicsUser;
 use std::fs;
 use std::io;
 use std::os::unix::fs::{FileTypeExt, MetadataExt};
@@ -212,7 +213,7 @@ mod tests {
             task_directory
         }
 
-        pub(crate) fn task_factory(
+        pub(crate) fn descriptor_path_factory(
             task_directory: &Path,
             process_identifier: u32,
             command_text: &str,
@@ -240,25 +241,25 @@ mod tests {
     #[test]
     fn a_scan_names_every_process_that_uses_a_locked_device_file_with_its_command_and_its_cgroup() {
         let task_directory = fixture::task_directory_factory("scan");
-        fixture::task_factory(
+        fixture::descriptor_path_factory(
             &task_directory,
             42,
             "resolve",
             "1:net_cls:/\n0::/baton/rtx3080/resolve",
             &["/dev/null", "/dev/zero"],
         );
-        fixture::task_factory(
+        fixture::descriptor_path_factory(
             &task_directory,
             43,
             "bash",
             "0::/user.slice",
             &["/dev/zero", "/missing"],
         );
-        fixture::task_factory(&task_directory, 7, "renderer", "", &["/dev/null"]);
+        fixture::descriptor_path_factory(&task_directory, 7, "renderer", "", &["/dev/null"]);
         fs::create_dir_all(task_directory.join("self")).unwrap();
         let path = task_directory.join("regular");
         fs::write(&path, "").unwrap();
-        fixture::task_factory(
+        fixture::descriptor_path_factory(
             &task_directory,
             46,
             "cat",
@@ -298,7 +299,13 @@ mod tests {
     fn a_command_or_a_cgroup_that_is_no_file_is_an_error_of_the_scan() {
         let outcome = ["comm", "cgroup"].map(|file_name| {
             let task_directory = fixture::task_directory_factory(file_name);
-            fixture::task_factory(&task_directory, 42, "resolve", "0::/", &["/dev/null"]);
+            fixture::descriptor_path_factory(
+                &task_directory,
+                42,
+                "resolve",
+                "0::/",
+                &["/dev/null"],
+            );
             let file_path = task_directory.join("42").join(file_name);
             fs::remove_file(&file_path).unwrap();
             fs::create_dir(&file_path).unwrap();

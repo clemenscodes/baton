@@ -1,3 +1,7 @@
+#![no_std]
+
+extern crate alloc;
+
 mod default_presence;
 mod error;
 mod passthrough_presence;
@@ -10,9 +14,13 @@ pub use passthrough_presence::PassthroughPresence;
 pub use persistence_presence::PersistencePresence;
 pub use yield_presence::YieldPresence;
 
-use domain_driven_design_core::aggregate_root::AggregateRoot;
-use domain_driven_design_core::entity::Entity;
-use domain_driven_design_core::layer::{DomainLayer, Layer};
+use alloc::format;
+use alloc::string::String;
+use alloc::string::ToString;
+use alloc::vec::Vec;
+use domain_driven_design_application::aggregate_root::AggregateRoot;
+use domain_driven_design_application::entity::Entity;
+use domain_driven_design_application::layer::{DomainLayer, Layer};
 use lock_core_demand::GraphicsDemand;
 use lock_core_device_address::DeviceAddress;
 use lock_core_device_file::DeviceFile;
@@ -352,6 +360,7 @@ impl GraphicsLock {
 #[cfg(test)]
 mod tests {
     use super::*;
+    use alloc::vec;
     use lock_core_device_file::DeviceKind;
 
     mod fixture {
@@ -681,7 +690,7 @@ mod tests {
 
         assert_eq!(
             graphics_lock.console_users(),
-            std::slice::from_ref(&console_user)
+            core::slice::from_ref(&console_user)
         );
         assert_eq!(
             graphics_lock.passthrough_presence(),

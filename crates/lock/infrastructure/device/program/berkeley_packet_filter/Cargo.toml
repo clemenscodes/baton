@@ -12,6 +12,5 @@ workspace = true
 
 [dependencies]
 berkeley_packet_filter.workspace = true
-domain_driven_design_core.workspace = true
+domain_driven_design_application.workspace = true
 lock_application.workspace = true
-lock_core_device_file.workspace = true

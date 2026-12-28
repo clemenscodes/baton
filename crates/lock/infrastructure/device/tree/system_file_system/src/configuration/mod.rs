@@ -1,4 +1,4 @@
-use domain_driven_design_core::layer::{InfrastructureLayer, Layer};
+use domain_driven_design_application::layer::{InfrastructureLayer, Layer};
 use std::ffi::{OsStr, OsString};
 use std::path::{Path, PathBuf};
 use std::time::Duration;

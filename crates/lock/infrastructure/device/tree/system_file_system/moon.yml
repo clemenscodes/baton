@@ -8,10 +8,6 @@ tags: ['crate', 'lock', 'infrastructure']
 
 dependsOn:
   - 'lock_application'
-  - 'lock_core_device_address'
-  - 'lock_core_device_file'
-  - 'lock_core_graphics_lock'
-  - 'lock_core_graphics_user'
-  - 'process_core_invocation'
+  - 'process_application'
   - id: 'process_infrastructure_spawner_transcript'
     scope: 'development'

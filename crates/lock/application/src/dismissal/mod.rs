@@ -1,5 +1,5 @@
 use crate::RequestError;
-use domain_driven_design_core::layer::{ApplicationLayer, Layer};
+use domain_driven_design_application::layer::{ApplicationLayer, Layer};
 use lock_core_name::{ApplicationName, LockName};
 
 #[derive(Clone, Debug, PartialEq, Eq, Hash, PartialOrd, Ord)]
@@ -13,11 +13,11 @@ impl Layer for Dismissal {
 }
 
 impl Dismissal {
-    pub fn lock_name(&self) -> &LockName {
+    pub(crate) fn lock_name(&self) -> &LockName {
         &self.lock_name
     }
 
-    pub fn application_name(&self) -> &ApplicationName {
+    pub(crate) fn application_name(&self) -> &ApplicationName {
         &self.application_name
     }
 }
@@ -52,13 +52,15 @@ mod tests {
     fn a_command_with_a_wrong_name_is_an_error() {
         let outcome = Dismissal::try_from((String::from("rtx3080"), String::from("--help")));
 
-        assert!(matches!(outcome, Err(RequestError::Name { .. })));
+        let text = outcome.unwrap_err().to_string();
+        assert!(text.starts_with("`--help` is no name of an application"));
     }
 
     #[test]
     fn a_command_with_a_wrong_lock_is_an_error() {
         let outcome = Dismissal::try_from((String::from("--lock"), String::from("desktop")));
 
-        assert!(matches!(outcome, Err(RequestError::Name { .. })));
+        let text = outcome.unwrap_err().to_string();
+        assert!(text.starts_with("`--lock` is no name of a lock"));
     }
 }

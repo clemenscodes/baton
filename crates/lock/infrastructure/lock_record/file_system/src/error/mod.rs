@@ -1,5 +1,4 @@
-use crate::lock_document::LockDocumentError;
-use domain_driven_design_core::layer::{InfrastructureLayer, Layer};
+use domain_driven_design_application::layer::{InfrastructureLayer, Layer};
 use std::error;
 use std::fmt;
 use std::io;
@@ -22,10 +21,6 @@ pub enum LockRecordError {
     Document {
         path: PathBuf,
         error: serde_json::Error,
-    },
-    Lock {
-        path: PathBuf,
-        error: LockDocumentError,
     },
 }
 
@@ -52,9 +47,6 @@ impl fmt::Display for LockRecordError {
             Self::Document { path, error } => {
                 write!(formatter, "{} contains no lock, {error}", path.display())
             }
-            Self::Lock { path, error } => {
-                write!(formatter, "{} contains no lock, {error}", path.display())
-            }
         }
     }
 }
@@ -64,7 +56,6 @@ impl error::Error for LockRecordError {}
 #[cfg(test)]
 mod tests {
     use super::*;
-    use lock_core_name::NameError;
 
     #[test]
     fn every_error_of_the_record_reads_as_a_phrase() {
@@ -83,14 +74,8 @@ mod tests {
                 error: io::Error::from(io::ErrorKind::PermissionDenied),
             },
             LockRecordError::Document {
-                path: path.clone(),
-                error: serde_json::from_str::<u32>("lock").unwrap_err(),
-            },
-            LockRecordError::Lock {
                 path,
-                error: LockDocumentError::from(NameError::LockName {
-                    text: String::from("host"),
-                }),
+                error: serde_json::from_str::<u32>("lock").unwrap_err(),
             },
         ];
 
@@ -105,6 +90,5 @@ mod tests {
             ]
         );
         assert!(text[3].starts_with("/run/baton/rtx3080.json contains no lock, "));
-        assert!(text[4].starts_with("/run/baton/rtx3080.json contains no lock, `host`"));
     }
 }

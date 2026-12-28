@@ -4,15 +4,19 @@ mod error;
 pub use configuration::TreeConfiguration;
 pub use error::DeviceTreeError;
 
-use domain_driven_design_core::adapter::Adapter;
-use domain_driven_design_core::layer::{InfrastructureLayer, Layer};
-use domain_driven_design_core::port::{DrivenPort, Port};
+use domain_driven_design_application::adapter::Adapter;
+use domain_driven_design_application::layer::{InfrastructureLayer, Layer};
+use domain_driven_design_application::port::{DrivenPort, Port};
+use lock_application::device::address::DeviceAddress;
+use lock_application::device::file::DeviceFile;
+use lock_application::device::file::device_kind::DeviceKind;
 use lock_application::device::tree::DeviceTree as DeviceTreePort;
-use lock_core_device_address::DeviceAddress;
-use lock_core_device_file::{DeviceFile, DeviceKind};
-use lock_core_graphics_lock::PersistencePresence;
-use lock_core_graphics_user::GraphicsUser;
-use process_core_invocation::{Completion, Invocation, Spawner, Stream};
+use lock_application::device::tree::persistence_presence::PersistencePresence;
+use lock_application::graphics_user::GraphicsUser;
+use process_application::completion::Completion;
+use process_application::invocation::Invocation;
+use process_application::invocation::stream::Stream;
+use process_application::spawner::Spawner;
 use std::ffi::OsString;
 use std::fs;
 use std::io;
@@ -409,10 +413,7 @@ impl<SpawnerType: Spawner> DeviceTree<SpawnerType> {
         }
         let device_directory = self.compose_system_path(Self::DEVICE_DIRECTORY);
         Self::try_read_names(&device_directory).map(|mut function_texts| {
-            function_texts.retain(|function_text| {
-                DeviceAddress::try_from(function_text.clone())
-                    .is_ok_and(|function_address| function_address.share_slot(device_address))
-            });
+            function_texts.retain(|function_text| device_address.share_slot(function_text));
             function_texts.sort();
             function_texts
         })
@@ -442,9 +443,7 @@ impl<SpawnerType: Spawner> DeviceTree<SpawnerType> {
                 let address_text = function_text.clone();
                 return Err(DeviceTreeError::GroupBridge { address_text });
             }
-            let member_presence = DeviceAddress::try_from(function_text.clone())
-                .is_ok_and(|function_address| function_address.share_slot(device_address));
-            if !member_presence {
+            if !device_address.share_slot(function_text) {
                 let address_text = function_text.clone();
                 return Err(DeviceTreeError::GroupMember { address_text });
             }

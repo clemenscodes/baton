@@ -1,5 +1,5 @@
 use crate::device::kernel::DeviceKernel;
-use domain_driven_design_core::layer::{InfrastructureLayer, Layer};
+use domain_driven_design_application::layer::{InfrastructureLayer, Layer};
 use std::ffi::CStr;
 use std::io;
 use std::os::fd::BorrowedFd;

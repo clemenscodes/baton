@@ -5,16 +5,14 @@ mod record_lease;
 
 pub use configuration::RecordConfiguration;
 pub use error::LockRecordError;
-pub use lock_document::LockDocumentError;
 pub use record_lease::RecordLease;
 
 use crate::lock_document::LockDocument;
-use domain_driven_design_core::adapter::Adapter;
-use domain_driven_design_core::layer::{InfrastructureLayer, Layer};
-use domain_driven_design_core::port::{DrivenPort, Port};
+use domain_driven_design_application::adapter::Adapter;
+use domain_driven_design_application::layer::{InfrastructureLayer, Layer};
+use domain_driven_design_application::port::{DrivenPort, Port};
 use lock_application::lock::record::LockRecord as LockRecordPort;
-use lock_core_graphics_lock::GraphicsLock;
-use lock_core_name::LockName;
+use lock_application::lock::record::state::LockState;
 use rustix::fs::FlockOperation;
 use std::fs::{self, File, OpenOptions};
 use std::io;
@@ -59,8 +57,8 @@ impl LockRecordPort for LockRecord {
             })
     }
 
-    fn try_load_lock(&self, lock_name: &LockName) -> Result<Option<GraphicsLock>, LockRecordError> {
-        let record_path = self.record_path(lock_name.text());
+    fn try_load_lock(&self, lock_name: &str) -> Result<Option<LockState>, LockRecordError> {
+        let record_path = self.record_path(lock_name);
         match fs::read_to_string(&record_path) {
             Ok(record_text) => Self::try_parse_lock(&record_path, &record_text).map(Some),
             Err(error) if error.kind() == io::ErrorKind::NotFound => Ok(None),
@@ -68,7 +66,7 @@ impl LockRecordPort for LockRecord {
         }
     }
 
-    fn try_load_locks(&self) -> Result<Vec<GraphicsLock>, LockRecordError> {
+    fn try_load_locks(&self) -> Result<Vec<LockState>, LockRecordError> {
         let record_directory = self.record_configuration.record_directory();
         let path_outcome = fs::read_dir(record_directory).and_then(|entries| {
             io::Result::<Vec<PathBuf>>::from_iter(
@@ -86,19 +84,19 @@ impl LockRecordPort for LockRecord {
                 .is_some_and(|extension| extension == Self::RECORD_EXTENSION)
         }));
         record_paths.sort();
-        let mut graphics_locks = Vec::new();
+        let mut lock_states = Vec::new();
         for record_path in record_paths {
             let record_text = fs::read_to_string(&record_path)
                 .map_err(|error| Self::compose_input_error(&record_path, error))?;
-            graphics_locks.push(Self::try_parse_lock(&record_path, &record_text)?);
+            lock_states.push(Self::try_parse_lock(&record_path, &record_text)?);
         }
-        Ok(graphics_locks)
+        Ok(lock_states)
     }
 
-    fn try_store_lock(&self, graphics_lock: &GraphicsLock) -> Result<(), LockRecordError> {
-        let record_path = self.record_path(graphics_lock.lock_name().text());
+    fn try_store_lock(&self, lock_state: &LockState) -> Result<(), LockRecordError> {
+        let record_path = self.record_path(lock_state.lock_name());
         let transfer_path = record_path.with_extension(Self::TRANSFER_EXTENSION);
-        let lock_document = LockDocument::from(graphics_lock);
+        let lock_document = LockDocument::from(lock_state);
         serde_json::to_string_pretty(&lock_document)
             .map_err(io::Error::from)
             .and_then(|record_text| fs::write(&transfer_path, record_text))
@@ -109,8 +107,8 @@ impl LockRecordPort for LockRecord {
             })
     }
 
-    fn try_delete_lock(&self, lock_name: &LockName) -> Result<(), LockRecordError> {
-        let record_path = self.record_path(lock_name.text());
+    fn try_delete_lock(&self, lock_name: &str) -> Result<(), LockRecordError> {
+        let record_path = self.record_path(lock_name);
         match fs::remove_file(&record_path) {
             Err(error) if error.kind() != io::ErrorKind::NotFound => Err(LockRecordError::Output {
                 path: record_path,
@@ -146,21 +144,13 @@ impl LockRecord {
             })
     }
 
-    fn try_parse_lock(
-        record_path: &Path,
-        record_text: &str,
-    ) -> Result<GraphicsLock, LockRecordError> {
+    fn try_parse_lock(record_path: &Path, record_text: &str) -> Result<LockState, LockRecordError> {
         serde_json::from_str::<LockDocument>(record_text)
             .map_err(|error| LockRecordError::Document {
                 path: PathBuf::from(record_path),
                 error,
             })
-            .and_then(|lock_document| {
-                GraphicsLock::try_from(lock_document).map_err(|error| LockRecordError::Lock {
-                    path: PathBuf::from(record_path),
-                    error,
-                })
-            })
+            .map(LockState::from)
     }
 
     fn compose_input_error(path: &Path, error: io::Error) -> LockRecordError {
@@ -174,12 +164,16 @@ impl LockRecord {
 #[cfg(test)]
 mod tests {
     use super::*;
-    use lock_core_demand::GraphicsDemand;
-    use lock_core_device_address::DeviceAddress;
-    use lock_core_device_file::{DeviceFile, DeviceKind};
-    use lock_core_graphics_lock::{DefaultPresence, PersistencePresence};
-    use lock_core_graphics_user::GraphicsUser;
-    use lock_core_name::ApplicationName;
+    use lock_application::device::file::DeviceFile;
+    use lock_application::device::file::device_kind::DeviceKind;
+    use lock_application::device::tree::passthrough_presence::PassthroughPresence;
+    use lock_application::device::tree::persistence_presence::PersistencePresence;
+    use lock_application::graphics_user::GraphicsUser;
+    use lock_application::lock::record::state::device_state::DeviceState;
+    use lock_application::lock::record::state::handover_state::HandoverState;
+    use lock_application::lock::record::state::ownership_state::OwnershipState;
+    use lock_application::lock::record::state::ownership_state::demand_state::DemandState;
+    use lock_application::lock::record::state::ownership_state::yield_presence::YieldPresence;
     use std::env;
     use std::process;
 
@@ -197,34 +191,22 @@ mod tests {
             LockRecord::from(RecordConfiguration::from(PathBuf::from(record_directory)))
         }
 
-        pub(crate) fn application_name_factory(text: &str) -> ApplicationName {
-            ApplicationName::try_from(String::from(text)).unwrap()
-        }
-
-        pub(crate) fn graphics_lock_factory(lock_text: &str) -> GraphicsLock {
-            let lock_name = LockName::try_from(String::from(lock_text)).unwrap();
-            let mut graphics_lock = GraphicsLock::from((lock_name, 2));
-            let device_address = DeviceAddress::try_from(String::from("0000:03:00.0")).unwrap();
-            graphics_lock = graphics_lock.try_add_device(device_address).unwrap();
-            graphics_lock = graphics_lock.replace_device_files(vec![
-                DeviceFile::from((DeviceKind::CharacterDevice, 195, 1)),
-                DeviceFile::from((DeviceKind::BlockDevice, 8, 0)),
-            ]);
-            graphics_lock = graphics_lock
-                .try_admit(
-                    application_name_factory("desktop"),
-                    DefaultPresence::Presence,
-                )
-                .unwrap();
-            graphics_lock = graphics_lock
-                .try_admit(application_name_factory("winix"), DefaultPresence::Absence)
-                .unwrap();
-            let graphics_demand = GraphicsDemand::from((application_name_factory("desktop"), 9));
-            graphics_lock = graphics_lock.try_record_demand(graphics_demand).unwrap();
-            graphics_lock = graphics_lock
-                .try_recover_owner(application_name_factory("winix"))
-                .unwrap();
-            graphics_lock = graphics_lock.record_console_users(vec![
+        pub(crate) fn lock_state_factory(lock_text: &str) -> LockState {
+            let device_state = DeviceState::from((
+                vec![String::from("0000:03:00.0")],
+                vec![
+                    DeviceFile::from((DeviceKind::CharacterDevice, 195, 1)),
+                    DeviceFile::from((DeviceKind::BlockDevice, 8, 0)),
+                ],
+            ));
+            let ownership_state = OwnershipState::from((
+                vec![String::from("desktop"), String::from("winix")],
+                Some(String::from("desktop")),
+                YieldPresence::Absence,
+                Some(String::from("winix")),
+                vec![DemandState::from((String::from("desktop"), 9))],
+            ));
+            let console_users = vec![
                 GraphicsUser::ConsoleUser { console_index: 1 },
                 GraphicsUser::FramebufferUser {
                     device_text: String::from("efi-framebuffer.0"),
@@ -235,9 +217,14 @@ mod tests {
                     command_text: String::from("render"),
                     control_group_text: String::from("/user.slice"),
                 },
-            ]);
-            graphics_lock = graphics_lock.record_passthrough(PersistencePresence::Presence);
-            graphics_lock
+            ];
+            let handover_state = HandoverState::from((
+                console_users,
+                PassthroughPresence::Presence,
+                PersistencePresence::Presence,
+            ));
+            let lock_text = String::from(lock_text);
+            LockState::from((lock_text, 2, device_state, ownership_state, handover_state))
         }
     }
 
@@ -245,15 +232,13 @@ mod tests {
     fn a_stored_lock_loads_again_with_every_part() {
         let record_directory = fixture::record_directory_factory("round");
         let lock_record = fixture::lock_record_factory(&record_directory);
-        let graphics_lock = fixture::graphics_lock_factory("rtx3080");
+        let lock_state = fixture::lock_state_factory("rtx3080");
         let record_lease = lock_record.try_lease_records().unwrap();
 
-        lock_record.try_store_lock(&graphics_lock).unwrap();
-        let maybe_graphics_lock = lock_record
-            .try_load_lock(graphics_lock.lock_name())
-            .unwrap();
+        lock_record.try_store_lock(&lock_state).unwrap();
+        let maybe_lock_state = lock_record.try_load_lock(lock_state.lock_name()).unwrap();
 
-        assert_eq!(maybe_graphics_lock, Some(graphics_lock));
+        assert_eq!(maybe_lock_state, Some(lock_state));
         assert!(record_directory.join("lease").is_file());
         assert!(record_lease.lease_file().metadata().is_ok());
         fs::remove_dir_all(record_directory).unwrap();
@@ -266,7 +251,7 @@ mod tests {
         lock_record.try_lease_records().unwrap();
 
         lock_record
-            .try_store_lock(&fixture::graphics_lock_factory("rtx3080"))
+            .try_store_lock(&fixture::lock_state_factory("rtx3080"))
             .unwrap();
 
         let record_text = fs::read_to_string(record_directory.join("rtx3080.json")).unwrap();
@@ -287,32 +272,28 @@ mod tests {
     fn every_lock_loads_in_the_order_of_its_name_and_a_deletion_removes_it() {
         let record_directory = fixture::record_directory_factory("order");
         let lock_record = fixture::lock_record_factory(&record_directory);
-        let mut graphics_lock = [
-            fixture::graphics_lock_factory("quadro"),
-            fixture::graphics_lock_factory("arc"),
+        let lock_state = [
+            fixture::lock_state_factory("quadro"),
+            fixture::lock_state_factory("arc"),
         ];
-        graphics_lock[1] = graphics_lock[1].clone().clear_passthrough().clear_owner();
         assert_eq!(lock_record.try_load_locks().unwrap(), Vec::new());
         lock_record.try_lease_records().unwrap();
-        lock_record.try_store_lock(&graphics_lock[0]).unwrap();
-        lock_record.try_store_lock(&graphics_lock[1]).unwrap();
+        lock_record.try_store_lock(&lock_state[0]).unwrap();
+        lock_record.try_store_lock(&lock_state[1]).unwrap();
         fs::write(record_directory.join("notes.text"), "").unwrap();
 
-        let graphics_locks = lock_record.try_load_locks().unwrap();
+        let lock_states = lock_record.try_load_locks().unwrap();
         lock_record
-            .try_delete_lock(graphics_lock[0].lock_name())
+            .try_delete_lock(lock_state[0].lock_name())
             .unwrap();
         lock_record
-            .try_delete_lock(graphics_lock[0].lock_name())
+            .try_delete_lock(lock_state[0].lock_name())
             .unwrap();
 
-        assert_eq!(
-            graphics_locks,
-            [graphics_lock[1].clone(), graphics_lock[0].clone()]
-        );
+        assert_eq!(lock_states, [lock_state[1].clone(), lock_state[0].clone()]);
         assert_eq!(
             lock_record
-                .try_load_lock(graphics_lock[0].lock_name())
+                .try_load_lock(lock_state[0].lock_name())
                 .unwrap(),
             None
         );
@@ -325,14 +306,14 @@ mod tests {
         fs::create_dir_all(record_directory.parent().unwrap()).unwrap();
         fs::write(&record_directory, "").unwrap();
         let lock_record = fixture::lock_record_factory(&record_directory);
-        let graphics_lock = fixture::graphics_lock_factory("rtx3080");
+        let lock_state = fixture::lock_state_factory("rtx3080");
 
         let outcome = [
             lock_record.try_lease_records().map(|_| ()),
-            lock_record.try_store_lock(&graphics_lock),
+            lock_record.try_store_lock(&lock_state),
             lock_record.try_load_locks().map(|_| ()),
             lock_record
-                .try_load_lock(graphics_lock.lock_name())
+                .try_load_lock(lock_state.lock_name())
                 .map(|_| ()),
         ];
 
@@ -350,12 +331,12 @@ mod tests {
     fn a_record_that_is_a_directory_fails_its_load_and_its_deletion() {
         let record_directory = fixture::record_directory_factory("directory");
         let lock_record = fixture::lock_record_factory(&record_directory);
-        let graphics_lock = fixture::graphics_lock_factory("rtx3080");
+        let lock_state = fixture::lock_state_factory("rtx3080");
         fs::create_dir_all(record_directory.join("rtx3080.json").join("inner")).unwrap();
 
         let outcome = [
             lock_record.try_load_locks().map(|_| ()),
-            lock_record.try_delete_lock(graphics_lock.lock_name()),
+            lock_record.try_delete_lock(lock_state.lock_name()),
         ];
 
         assert!(matches!(outcome[0], Err(LockRecordError::Input { .. })));
@@ -364,41 +345,22 @@ mod tests {
     }
 
     #[test]
-    fn a_record_without_a_lock_is_an_error_of_its_document() {
+    fn a_record_that_is_no_document_is_an_error() {
         let record_directory = fixture::record_directory_factory("document");
         let lock_record = fixture::lock_record_factory(&record_directory);
-        let graphics_lock = fixture::graphics_lock_factory("rtx3080");
         lock_record.try_lease_records().unwrap();
-        lock_record.try_store_lock(&graphics_lock).unwrap();
-        let record_path = record_directory.join("rtx3080.json");
-        let record_text = fs::read_to_string(&record_path).unwrap();
-        let lock_document = [
-            record_text.replace("\"rtx3080\"", "\"--lock\""),
-            record_text.replace("\"0000:03:00.0\"", "\"03:00\""),
-            record_text.replace("\"desktop\",", "\"--desktop\","),
-            record_text.replace(
-                "\"application_name\": \"desktop\"",
-                "\"application_name\": \"--desktop\"",
-            ),
-            record_text.replace("\"maybe_owner\": \"winix\"", "\"maybe_owner\": \"--winix\""),
-        ];
+        fs::write(record_directory.join("rtx3080.json"), "[").unwrap();
 
-        let outcome = lock_document.map(|record_text| {
-            fs::write(&record_path, record_text).unwrap();
-            lock_record.try_load_lock(graphics_lock.lock_name())
-        });
-        fs::write(&record_path, "[").unwrap();
-        let lock_outcome = lock_record.try_load_locks();
+        let outcome = [
+            lock_record.try_load_lock("rtx3080").map(|_| ()),
+            lock_record.try_load_locks().map(|_| ()),
+        ];
 
         assert!(
             outcome
                 .iter()
-                .all(|outcome| matches!(outcome, Err(LockRecordError::Lock { .. })))
+                .all(|outcome| matches!(outcome, Err(LockRecordError::Document { .. })))
         );
-        assert!(matches!(
-            lock_outcome,
-            Err(LockRecordError::Document { .. })
-        ));
         fs::remove_dir_all(record_directory).unwrap();
     }
 }

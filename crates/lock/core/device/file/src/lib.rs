@@ -1,10 +1,14 @@
+#![no_std]
+
+extern crate alloc;
+
 mod device_kind;
 
 pub use device_kind::DeviceKind;
 
-use domain_driven_design_core::layer::{DomainLayer, Layer};
-use domain_driven_design_core::value_object::ValueObject;
-use std::fmt;
+use core::fmt;
+use domain_driven_design_application::layer::{DomainLayer, Layer};
+use domain_driven_design_application::value_object::ValueObject;
 
 #[derive(Clone, Debug, PartialEq, Eq, Hash, PartialOrd, Ord, Copy)]
 pub struct DeviceFile {
@@ -56,6 +60,7 @@ impl fmt::Display for DeviceFile {
 #[cfg(test)]
 mod tests {
     use super::*;
+    use alloc::string::ToString;
 
     #[test]
     fn a_device_file_contains_its_kind_its_major_and_its_minor() {

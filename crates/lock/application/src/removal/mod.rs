@@ -1,5 +1,5 @@
 use crate::RequestError;
-use domain_driven_design_core::layer::{ApplicationLayer, Layer};
+use domain_driven_design_application::layer::{ApplicationLayer, Layer};
 use lock_core_name::LockName;
 
 #[derive(Clone, Debug, PartialEq, Eq, Hash, PartialOrd, Ord)]
@@ -12,7 +12,7 @@ impl Layer for Removal {
 }
 
 impl Removal {
-    pub fn lock_name(&self) -> &LockName {
+    pub(crate) fn lock_name(&self) -> &LockName {
         &self.lock_name
     }
 }

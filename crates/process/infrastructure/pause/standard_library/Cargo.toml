@@ -1,0 +1,15 @@
+[package]
+name = "process_infrastructure_pause_standard_library"
+version.workspace = true
+edition.workspace = true
+publish.workspace = true
+
+[lib]
+path = "src/lib.rs"
+
+[lints]
+workspace = true
+
+[dependencies]
+domain_driven_design_application.workspace = true
+process_application.workspace = true

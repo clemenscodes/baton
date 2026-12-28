@@ -12,13 +12,9 @@ workspace = true
 
 [dependencies]
 rustix.workspace = true
-domain_driven_design_core.workspace = true
+domain_driven_design_application.workspace = true
 lock_application.workspace = true
-lock_core_device_address.workspace = true
-lock_core_device_file.workspace = true
-lock_core_graphics_lock.workspace = true
-lock_core_graphics_user.workspace = true
-process_core_invocation.workspace = true
+process_application.workspace = true
 
 [dev-dependencies]
 process_infrastructure_spawner_transcript.workspace = true

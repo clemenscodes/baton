@@ -15,7 +15,7 @@
 "Request" = "The error of a request of baton_host that ended without success."
 "Request Arguments" = "The request and its options baton_host reads."
 "Request Name" = "The name of the request of baton_host as a text in an error, such as acquire."
-"Spawner" = "The spawner of process_core_invocation that starts the elevation program."
+"Spawner" = "The spawner of process_application that starts the elevation program."
 "Spawner Type" = "The type of the spawner a host helper contains."
 "Status" = "The exit status of baton_host as the operating system reports it."
 "Try Spawn Request" = "To run baton_host with a request through the elevation program and answer its output."

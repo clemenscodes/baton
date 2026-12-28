@@ -7,4 +7,4 @@ layer: 'library'
 tags: ['crate', 'process', 'infrastructure']
 
 dependsOn:
-  - 'process_core_invocation'
+  - 'process_application'

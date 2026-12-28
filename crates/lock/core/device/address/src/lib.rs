@@ -1,12 +1,18 @@
+#![no_std]
+
+extern crate alloc;
+
 mod error;
 
 pub use error::AddressError;
 
-use domain_driven_design_core::identifier::Identifier;
-use domain_driven_design_core::layer::{DomainLayer, Layer};
-use domain_driven_design_core::value_object::ValueObject;
-use std::fmt;
-use std::num::ParseIntError;
+use alloc::format;
+use alloc::string::String;
+use core::fmt;
+use core::num::ParseIntError;
+use domain_driven_design_application::identifier::Identifier;
+use domain_driven_design_application::layer::{DomainLayer, Layer};
+use domain_driven_design_application::value_object::ValueObject;
 
 #[derive(Clone, Debug, PartialEq, Eq, Hash, PartialOrd, Ord, Copy)]
 pub struct DeviceAddress {
@@ -113,6 +119,7 @@ impl fmt::Display for DeviceAddress {
 #[cfg(test)]
 mod tests {
     use super::*;
+    use alloc::string::ToString;
 
     #[test]
     fn an_address_of_sysfs_is_a_device_address_with_its_parts() {

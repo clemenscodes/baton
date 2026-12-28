@@ -1,10 +1,11 @@
-use domain_driven_design_core::layer::{ApplicationLayer, Layer};
+use crate::lock::record::state::error::LockStateError;
+use crate::lock::rule_error::LockRuleError;
+use domain_driven_design_application::layer::{ApplicationLayer, Layer};
 use lock_core_graphics_lock::GraphicsLockError;
-use lock_core_name::{ApplicationName, LockName};
 use std::error;
 use std::fmt;
 
-#[derive(Clone, Debug, PartialEq, Eq, Hash, PartialOrd, Ord)]
+#[derive(Clone, Debug, PartialEq, Eq)]
 pub enum AdministrationError<
     DeviceProgramError,
     DeviceTreeError,
@@ -13,7 +14,10 @@ pub enum AdministrationError<
     TaskTableError,
 > {
     GraphicsLock {
-        error: GraphicsLockError,
+        error: LockRuleError,
+    },
+    LockState {
+        error: LockStateError,
     },
     DeviceProgram {
         error: DeviceProgramError,
@@ -31,18 +35,18 @@ pub enum AdministrationError<
         error: TaskTableError,
     },
     LockAbsence {
-        lock_name: LockName,
+        lock_text: String,
     },
     OwnerPresence {
-        lock_name: LockName,
-        owner_name: ApplicationName,
+        lock_text: String,
+        owner_text: String,
     },
     DeadlineExpiry {
-        lock_name: LockName,
+        lock_text: String,
         user_text: String,
     },
     UserSurvival {
-        lock_name: LockName,
+        lock_text: String,
         user_text: String,
     },
 }
@@ -77,6 +81,7 @@ impl<
     fn fmt(&self, formatter: &mut fmt::Formatter<'_>) -> fmt::Result {
         match self {
             Self::GraphicsLock { error } => write!(formatter, "{error}"),
+            Self::LockState { error } => write!(formatter, "{error}"),
             Self::DeviceProgram { error } => {
                 write!(formatter, "the device program failed, {error}")
             }
@@ -88,30 +93,30 @@ impl<
             Self::TaskTable { error } => {
                 write!(formatter, "the processes of the host failed, {error}")
             }
-            Self::LockAbsence { lock_name } => write!(
+            Self::LockAbsence { lock_text } => write!(
                 formatter,
-                "There is no lock {lock_name}, enclose a GPU in it first."
+                "There is no lock {lock_text}, enclose a GPU in it first."
             ),
             Self::OwnerPresence {
-                lock_name,
-                owner_name,
+                lock_text,
+                owner_text,
             } => write!(
                 formatter,
-                "{owner_name} owns the lock {lock_name}, so it is removed only after the release."
+                "{owner_text} owns the lock {lock_text}, so it is removed only after the release."
             ),
             Self::DeadlineExpiry {
-                lock_name,
+                lock_text,
                 user_text,
             } => write!(
                 formatter,
-                "The lock {lock_name} stayed in use by {user_text} until the deadline."
+                "The lock {lock_text} stayed in use by {user_text} until the deadline."
             ),
             Self::UserSurvival {
-                lock_name,
+                lock_text,
                 user_text,
             } => write!(
                 formatter,
-                "The lock {lock_name} could not be taken, {user_text} survived its end."
+                "The lock {lock_text} could not be taken, {user_text} survived its end."
             ),
         }
     }
@@ -145,13 +150,30 @@ impl<DeviceProgramError, DeviceTreeError, ControlGroupError, LockRecordError, Ta
     >
 {
     fn from(error: GraphicsLockError) -> Self {
+        let error = LockRuleError::from(error);
         Self::GraphicsLock { error }
+    }
+}
+
+impl<DeviceProgramError, DeviceTreeError, ControlGroupError, LockRecordError, TaskTableError>
+    From<LockStateError>
+    for AdministrationError<
+        DeviceProgramError,
+        DeviceTreeError,
+        ControlGroupError,
+        LockRecordError,
+        TaskTableError,
+    >
+{
+    fn from(error: LockStateError) -> Self {
+        Self::LockState { error }
     }
 }
 
 #[cfg(test)]
 mod tests {
     use super::*;
+    use crate::lock::record::state::error::cause::StateCause;
 
     type TextError = AdministrationError<
         &'static str,
@@ -163,32 +185,39 @@ mod tests {
 
     #[test]
     fn every_error_of_the_administration_reads_as_a_sentence() {
-        let lock_name = LockName::try_from(String::from("rtx3080")).unwrap();
-        let owner_name = ApplicationName::try_from(String::from("winix")).unwrap();
+        let lock_text = String::from("rtx3080");
+        let owner_text = String::from("winix");
         let user_text = String::from("the process 7 resolve");
-        let error: [TextError; 10] = [
+        let error: [TextError; 11] = [
             AdministrationError::from(GraphicsLockError::DefaultOwnerConflict {
                 lock_text: String::from("rtx3080"),
                 application_text: String::from("winix"),
             }),
+            AdministrationError::from(LockStateError::from((
+                String::from("rtx3080"),
+                StateCause::from(GraphicsLockError::DeviceRepetition {
+                    lock_text: String::from("rtx3080"),
+                    address_text: String::from("0000:03:00.0"),
+                }),
+            ))),
             AdministrationError::DeviceProgram { error: "it broke" },
             AdministrationError::DeviceTree { error: "it broke" },
             AdministrationError::ControlGroup { error: "it broke" },
             AdministrationError::LockRecord { error: "it broke" },
             AdministrationError::TaskTable { error: "it broke" },
             AdministrationError::LockAbsence {
-                lock_name: lock_name.clone(),
+                lock_text: lock_text.clone(),
             },
             AdministrationError::OwnerPresence {
-                lock_name: lock_name.clone(),
-                owner_name,
+                lock_text: lock_text.clone(),
+                owner_text,
             },
             AdministrationError::DeadlineExpiry {
-                lock_name: lock_name.clone(),
+                lock_text: lock_text.clone(),
                 user_text: user_text.clone(),
             },
             AdministrationError::UserSurvival {
-                lock_name,
+                lock_text,
                 user_text,
             },
         ];
@@ -199,6 +228,7 @@ mod tests {
             text,
             [
                 "The lock rtx3080 already has the default owner winix.",
+                "the record of the lock rtx3080 contains no lock, The lock rtx3080 already contains the device 0000:03:00.0.",
                 "the device program failed, it broke",
                 "the device failed, it broke",
                 "the cgroup failed, it broke",

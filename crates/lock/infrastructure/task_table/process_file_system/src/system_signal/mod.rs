@@ -1,5 +1,5 @@
 use crate::signal_call::{SignalCall, SignalKind};
-use domain_driven_design_core::layer::{InfrastructureLayer, Layer};
+use domain_driven_design_application::layer::{InfrastructureLayer, Layer};
 use rustix::process::{Pid, Signal};
 use std::io;
 

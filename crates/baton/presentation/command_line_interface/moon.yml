@@ -8,8 +8,11 @@ tags: ['crate', 'baton', 'presentation']
 
 dependsOn:
   - 'lock_infrastructure_host_helper_elevation_program'
-  - 'lock_infrastructure_program_runner_spawner'
+  - 'lock_infrastructure_program_runner_process'
   - 'lock_application'
+  - 'process_application'
+  - 'process_infrastructure_pause_standard_library'
+  - 'process_infrastructure_signal_trap_signal_hook'
   - 'process_infrastructure_spawner_standard_library'
   - id: 'process_infrastructure_spawner_transcript'
     scope: 'development'

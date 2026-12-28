@@ -10,11 +10,12 @@ pub use system_kernel::SystemKernel;
 
 use crate::device::filter::DeviceFilter;
 use crate::device::kernel::DeviceKernel;
-use domain_driven_design_core::adapter::Adapter;
-use domain_driven_design_core::layer::{InfrastructureLayer, Layer};
-use domain_driven_design_core::port::{DrivenPort, Port};
+use domain_driven_design_application::adapter::Adapter;
+use domain_driven_design_application::layer::{InfrastructureLayer, Layer};
+use domain_driven_design_application::port::{DrivenPort, Port};
+use lock_application::device::file::DeviceFile;
+use lock_application::device::file::device_kind::DeviceKind;
 use lock_application::device::program::DeviceProgram as DeviceProgramPort;
-use lock_core_device_file::{DeviceFile, DeviceKind};
 use std::fs::{self, File};
 use std::io;
 use std::os::fd::{AsFd, AsRawFd, BorrowedFd, OwnedFd};

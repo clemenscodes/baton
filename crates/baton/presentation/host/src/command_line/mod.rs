@@ -4,9 +4,9 @@ use crate::arguments::Arguments;
 use crate::arguments::request::Request;
 use crate::command_line::error::CommandLineError;
 use crate::host_adapters::HostAdapters;
-use domain_driven_design_core::command::SynchronousCommandHandler;
-use domain_driven_design_core::layer::{Layer, PresentationLayer};
-use domain_driven_design_core::query::SynchronousQueryHandler;
+use domain_driven_design_application::command::SynchronousCommandHandler;
+use domain_driven_design_application::layer::{Layer, PresentationLayer};
+use domain_driven_design_application::query::SynchronousQueryHandler;
 use lock_application::acquisition::Acquisition;
 use lock_application::acquisition::mode::AcquisitionMode;
 use lock_application::admission::Admission;
@@ -187,7 +187,7 @@ impl CommandLine {
 mod tests {
     use super::*;
     use clap::Parser;
-    use domain_driven_design_core::layer::ApplicationLayer;
+    use domain_driven_design_application::layer::ApplicationLayer;
 
     mod fixture {
         use super::*;
@@ -215,7 +215,7 @@ mod tests {
             fn dispatch_command(&self, enclosure: Enclosure) -> Self::Outcome {
                 self.outcome
                     .clone()
-                    .map(|()| vec![enclosure.lock_name().to_string()])
+                    .map(|()| vec![enclosure.lock_text().to_string()])
             }
         }
 
@@ -274,7 +274,7 @@ mod tests {
             ) -> Result<Vec<String>, FixtureError> {
                 self.outcome
                     .clone()
-                    .map(|()| vec![user_query.lock_name().to_string()])
+                    .map(|()| vec![user_query.lock_text().to_string()])
             }
         }
 

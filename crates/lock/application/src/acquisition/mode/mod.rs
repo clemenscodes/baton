@@ -1,8 +1,8 @@
 pub mod force_presence;
 
 use crate::acquisition::mode::force_presence::ForcePresence;
-use domain_driven_design_core::layer::{ApplicationLayer, Layer};
-use lock_core_graphics_lock::PassthroughPresence;
+use crate::device::tree::passthrough_presence::PassthroughPresence;
+use domain_driven_design_application::layer::{ApplicationLayer, Layer};
 use std::time::Duration;
 
 #[derive(Clone, Debug, PartialEq, Eq, Hash, PartialOrd, Ord, Copy, Default)]

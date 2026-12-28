@@ -9,10 +9,10 @@ use crate::lock::guard::ports::GuardPorts;
 use crate::program_runner::ProgramRunner;
 use crate::release::Release;
 use crate::status_query::StatusQuery;
-use domain_driven_design_core::application_service::ApplicationService;
-use domain_driven_design_core::command::SynchronousCommandHandler;
-use domain_driven_design_core::layer::{ApplicationLayer, Layer};
-use domain_driven_design_core::query::SynchronousQueryHandler;
+use domain_driven_design_application::application_service::ApplicationService;
+use domain_driven_design_application::command::SynchronousCommandHandler;
+use domain_driven_design_application::layer::{ApplicationLayer, Layer};
+use domain_driven_design_application::query::SynchronousQueryHandler;
 
 type LockGuardError<PortsType> = GuardError<
     <<PortsType as GuardPorts>::HostHelper as HostHelper>::Error,
@@ -87,9 +87,9 @@ impl<PortsType: GuardPorts> SynchronousQueryHandler<StatusQuery<LockGuardError<P
 mod tests {
     use super::*;
     use crate::acquisition::mode::AcquisitionMode;
-    use domain_driven_design_core::adapter::Adapter;
-    use domain_driven_design_core::layer::InfrastructureLayer;
-    use domain_driven_design_core::port::{DrivenPort, Port};
+    use domain_driven_design_application::adapter::Adapter;
+    use domain_driven_design_application::layer::InfrastructureLayer;
+    use domain_driven_design_application::port::{DrivenPort, Port};
     use std::error;
     use std::fmt;
     use std::sync::Mutex;

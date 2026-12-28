@@ -1,7 +1,11 @@
-use domain_driven_design_core::layer::{DomainLayer, Layer};
-use domain_driven_design_core::value_object::ValueObject;
+#![no_std]
+
+extern crate alloc;
+
+use core::fmt;
+use domain_driven_design_application::layer::{DomainLayer, Layer};
+use domain_driven_design_application::value_object::ValueObject;
 use lock_core_name::ApplicationName;
-use std::fmt;
 
 #[derive(Clone, Debug, PartialEq, Eq, Hash, PartialOrd, Ord)]
 pub struct GraphicsDemand {
@@ -47,6 +51,8 @@ impl fmt::Display for GraphicsDemand {
 #[cfg(test)]
 mod tests {
     use super::*;
+    use alloc::string::String;
+    use alloc::string::ToString;
 
     #[test]
     fn a_demand_contains_its_application_and_its_process() {

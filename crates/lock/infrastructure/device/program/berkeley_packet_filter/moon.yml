@@ -8,4 +8,3 @@ tags: ['crate', 'lock', 'infrastructure']
 
 dependsOn:
   - 'lock_application'
-  - 'lock_core_device_file'

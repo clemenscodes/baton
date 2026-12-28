@@ -1,6 +1,62 @@
 [languages]
-"berkeley_packet_filter" = ["attach_device_program", "berkeley_packet_filter", "create_hash_map", "delete_element", "detach_device_program", "load_device_program", "open_object", "update_element"]
-"clap" = ["version"]
-"rustix" = ["RUSR", "WUSR"]
-"signal-hook" = ["SIGHUP", "SIGINT", "SIGTERM", "SigId", "flag", "low_level", "raise", "register", "register_conditional_default", "signal_hook"]
-"std" = ["AsFd", "AsRawFd", "BorrowedFd", "as_fd", "as_raw_fd", "set_readonly"]
+berkeley_packet_filter = [
+    "attach_device_program", "berkeley_packet_filter", "create_hash_map", "delete_element",
+    "detach_device_program", "load_device_program", "open_object", "update_element",
+]
+clap = [
+    "Parser", "Subcommand", "about", "allow_hyphen_values", "clap", "default_value",
+    "default_value_t", "help", "long", "required", "requires", "subcommand", "try_parse_from",
+    "version",
+]
+rust = [
+    "Arc", "BTreeMap", "BTreeSet", "Box", "Clone", "Copy", "Debug", "Default", "Display", "Eq",
+    "Err", "From", "Hash", "MAX", "None", "Ok", "OpenOptions", "Option", "Ord", "Ordering", "OsStr",
+    "OsString", "Other", "PartialEq", "PartialOrd", "Path", "PathBuf", "Result", "Self", "Send",
+    "SeqCst", "Sized", "Some", "Stdio", "String", "Sync", "ToString", "TryFrom", "Vec", "Write",
+    "ZERO", "all", "alloc", "and_then", "any", "arg", "args", "as_bytes", "as_deref", "as_millis",
+    "as_ref", "as_slice", "as_str", "assert", "assert_eq", "assert_ne", "atomic", "cfg", "channel",
+    "chars", "clone", "cloned", "code", "collect", "collections", "consts", "contains", "copied",
+    "copy_from_slice", "core", "count", "create", "create_dir", "create_dir_all", "dedup",
+    "default", "derive", "display", "drop", "ends_with", "entries", "entry", "enumerate", "env",
+    "err", "exists", "extend", "extend_from_slice", "ffi", "filter", "filter_map", "find",
+    "find_map", "first", "flat_map", "flush", "fmt", "format", "from", "from_iter", "from_millis",
+    "from_ref", "from_str", "from_str_radix", "from_utf8", "from_utf8_lossy", "fs", "get",
+    "get_mut", "i16", "i32", "insert", "into_iter", "into_owned", "io", "is_ascii_alphanumeric",
+    "is_dir", "is_empty", "is_err", "is_err_and", "is_file", "is_none", "is_ok", "is_ok_and",
+    "is_some", "is_some_and", "iter", "join", "keys", "last", "len", "lines", "lock", "map",
+    "map_err", "map_or", "map_or_else", "matches", "max", "metadata", "new", "no_std", "not",
+    "null", "num", "ok", "ok_or_else", "open", "or", "or_insert", "os", "panic", "parent", "parse",
+    "path", "piped", "position", "process", "push", "read", "read_dir", "read_to_string", "remove",
+    "remove_dir", "remove_dir_all", "remove_file", "retain", "send", "slice", "sort", "spawn",
+    "split_first", "split_once", "split_whitespace", "starts_with", "static", "std", "stderr",
+    "stdin", "stdout", "string", "strip_prefix", "sync", "temp_dir", "test", "then_some", "thread",
+    "time", "to_le_bytes", "to_os_string", "to_str", "to_string", "to_string_lossy", "to_vec",
+    "trim", "trim_start_matches", "truncate", "try_exists", "try_fold", "try_from", "try_wait",
+    "u16", "u32", "u64", "u8", "unwrap", "unwrap_err", "unwrap_or", "unwrap_or_default",
+    "unwrap_or_else", "values", "vec", "wait_with_output", "with_extension", "write", "write_str",
+    "writeln", "zip",
+]
+rustix = [
+    "CWD", "Fifo", "FlockOperation", "LockExclusive", "Pid", "RUSR", "TERM", "WUSR", "flock",
+    "from_child", "kill_process", "mknodat", "rustix",
+]
+serde = [
+    "Deserialize", "Serialize", "serde",
+]
+serde_json = [
+    "serde_json", "to_string_pretty",
+]
+"signal-hook" = [
+    "SIGHUP", "SIGINT", "SIGTERM", "SigId", "flag", "low_level", "raise", "register",
+    "register_conditional_default", "signal_hook",
+]
+std = [
+    "AsFd", "AsRawFd", "AtomicBool", "BorrowedFd", "BrokenPipe", "CStr", "ErrorKind", "FileTypeExt",
+    "Instant", "InvalidInput", "JoinHandle", "MetadataExt", "Mutex", "NotFound", "OwnedFd",
+    "ParseIntError", "PermissionDenied", "PhantomData", "Unsupported", "VecDeque", "as_fd",
+    "as_raw_fd", "contains_key", "elapsed", "fd", "from_raw", "from_raw_os_error", "from_secs",
+    "id", "inherit", "ino", "into_inner", "is_char_device", "is_symlink", "kind", "load", "marker",
+    "mpsc", "name", "now", "permissions", "pop_front", "raw_os_error", "rdev", "read_link",
+    "recv_timeout", "rename", "round", "scope", "set_permissions", "set_readonly", "signal",
+    "sleep", "sort_unstable", "swap", "symlink", "unix",
+]

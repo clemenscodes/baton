@@ -1,16 +1,15 @@
-mod error;
-
-pub use error::LockDocumentError;
-
-use domain_driven_design_core::layer::{InfrastructureLayer, Layer};
-use lock_core_demand::GraphicsDemand;
-use lock_core_device_address::DeviceAddress;
-use lock_core_device_file::{DeviceFile, DeviceKind};
-use lock_core_graphics_lock::{
-    DefaultPresence, GraphicsLock, PassthroughPresence, PersistencePresence, YieldPresence,
-};
-use lock_core_graphics_user::GraphicsUser;
-use lock_core_name::{ApplicationName, LockName};
+use domain_driven_design_application::layer::{InfrastructureLayer, Layer};
+use lock_application::device::file::DeviceFile;
+use lock_application::device::file::device_kind::DeviceKind;
+use lock_application::device::tree::passthrough_presence::PassthroughPresence;
+use lock_application::device::tree::persistence_presence::PersistencePresence;
+use lock_application::graphics_user::GraphicsUser;
+use lock_application::lock::record::state::LockState;
+use lock_application::lock::record::state::device_state::DeviceState;
+use lock_application::lock::record::state::handover_state::HandoverState;
+use lock_application::lock::record::state::ownership_state::OwnershipState;
+use lock_application::lock::record::state::ownership_state::demand_state::DemandState;
+use lock_application::lock::record::state::ownership_state::yield_presence::YieldPresence;
 use serde::{Deserialize, Serialize};
 
 #[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
@@ -76,41 +75,61 @@ impl Layer for UserDocument {
     type Layer = InfrastructureLayer;
 }
 
-impl From<&GraphicsLock> for LockDocument {
-    fn from(graphics_lock: &GraphicsLock) -> Self {
-        let name_text = |application_name: &ApplicationName| application_name.to_string();
+impl From<&LockState> for LockDocument {
+    fn from(lock_state: &LockState) -> Self {
+        let device_state = lock_state.device_state();
+        let ownership_state = lock_state.ownership_state();
+        let handover_state = lock_state.handover_state();
+        let device_files = device_state.device_files().iter();
+        let demand_states = ownership_state.demand_states().iter();
+        let console_users = handover_state.console_users().iter();
         Self {
-            lock_name: graphics_lock.lock_name().to_string(),
-            map_index: graphics_lock.map_index(),
-            device_addresses: Vec::from_iter(
-                graphics_lock
-                    .device_addresses()
-                    .iter()
-                    .map(DeviceAddress::to_string),
-            ),
-            device_files: Vec::from_iter(
-                graphics_lock.device_files().iter().map(FileDocument::from),
-            ),
-            application_names: Vec::from_iter(
-                graphics_lock.application_names().iter().map(name_text),
-            ),
-            maybe_default_owner: graphics_lock.maybe_default_owner().map(name_text),
-            yield_presence: graphics_lock.yield_presence() == YieldPresence::Presence,
-            maybe_owner: graphics_lock.maybe_owner().map(name_text),
-            graphics_demands: Vec::from_iter(
-                graphics_lock
-                    .graphics_demands()
-                    .iter()
-                    .map(DemandDocument::from),
-            ),
-            console_users: Vec::from_iter(
-                graphics_lock.console_users().iter().map(UserDocument::from),
-            ),
-            passthrough_presence: graphics_lock.passthrough_presence()
+            lock_name: String::from(lock_state.lock_name()),
+            map_index: lock_state.map_index(),
+            device_addresses: Vec::from(device_state.device_addresses()),
+            device_files: Vec::from_iter(device_files.map(FileDocument::from)),
+            application_names: Vec::from(ownership_state.application_names()),
+            maybe_default_owner: ownership_state.maybe_default_owner().map(String::from),
+            yield_presence: ownership_state.yield_presence() == YieldPresence::Presence,
+            maybe_owner: ownership_state.maybe_owner().map(String::from),
+            graphics_demands: Vec::from_iter(demand_states.map(DemandDocument::from)),
+            console_users: Vec::from_iter(console_users.map(UserDocument::from)),
+            passthrough_presence: handover_state.passthrough_presence()
                 == PassthroughPresence::Presence,
-            persistence_presence: graphics_lock.persistence_presence()
+            persistence_presence: handover_state.persistence_presence()
                 == PersistencePresence::Presence,
         }
+    }
+}
+
+impl From<LockDocument> for LockState {
+    fn from(lock_document: LockDocument) -> Self {
+        let device_files = lock_document.device_files.into_iter().map(DeviceFile::from);
+        let device_state = DeviceState::from((
+            lock_document.device_addresses,
+            Vec::from_iter(device_files),
+        ));
+        let demand_states = lock_document.graphics_demands.into_iter();
+        let ownership_state = OwnershipState::from((
+            lock_document.application_names,
+            lock_document.maybe_default_owner,
+            YieldPresence::from(lock_document.yield_presence),
+            lock_document.maybe_owner,
+            Vec::from_iter(demand_states.map(DemandState::from)),
+        ));
+        let console_users = lock_document.console_users.into_iter();
+        let handover_state = HandoverState::from((
+            Vec::from_iter(console_users.map(GraphicsUser::from)),
+            PassthroughPresence::from(lock_document.passthrough_presence),
+            PersistencePresence::from(lock_document.persistence_presence),
+        ));
+        Self::from((
+            lock_document.lock_name,
+            lock_document.map_index,
+            device_state,
+            ownership_state,
+            handover_state,
+        ))
     }
 }
 
@@ -124,12 +143,31 @@ impl From<&DeviceFile> for FileDocument {
     }
 }
 
-impl From<&GraphicsDemand> for DemandDocument {
-    fn from(graphics_demand: &GraphicsDemand) -> Self {
+impl From<FileDocument> for DeviceFile {
+    fn from(file_document: FileDocument) -> Self {
+        let device_kind = match file_document.character_presence {
+            true => DeviceKind::CharacterDevice,
+            false => DeviceKind::BlockDevice,
+        };
+        Self::from((device_kind, file_document.major, file_document.minor))
+    }
+}
+
+impl From<&DemandState> for DemandDocument {
+    fn from(demand_state: &DemandState) -> Self {
         Self {
-            application_name: graphics_demand.application_name().to_string(),
-            waiter_identifier: graphics_demand.waiter_identifier(),
+            application_name: String::from(demand_state.application_name()),
+            waiter_identifier: demand_state.waiter_identifier(),
         }
+    }
+}
+
+impl From<DemandDocument> for DemandState {
+    fn from(demand_document: DemandDocument) -> Self {
+        Self::from((
+            demand_document.application_name,
+            demand_document.waiter_identifier,
+        ))
     }
 }
 
@@ -177,108 +215,6 @@ impl From<UserDocument> for GraphicsUser {
                 device_text,
                 driver_text,
             },
-        }
-    }
-}
-
-impl LockDocument {
-    fn compose_device_file(file_document: FileDocument) -> DeviceFile {
-        let device_kind = match file_document.character_presence {
-            true => DeviceKind::CharacterDevice,
-            false => DeviceKind::BlockDevice,
-        };
-        DeviceFile::from((device_kind, file_document.major, file_document.minor))
-    }
-}
-
-impl TryFrom<LockDocument> for GraphicsLock {
-    type Error = LockDocumentError;
-
-    fn try_from(lock_document: LockDocument) -> Result<Self, Self::Error> {
-        let LockDocument {
-            lock_name,
-            map_index,
-            device_addresses,
-            device_files,
-            application_names,
-            maybe_default_owner,
-            yield_presence,
-            maybe_owner,
-            graphics_demands,
-            console_users,
-            passthrough_presence,
-            persistence_presence,
-        } = lock_document;
-        let lock_name = LockName::try_from(lock_name).map_err(LockDocumentError::from)?;
-        let device_files = Vec::from_iter(
-            device_files
-                .into_iter()
-                .map(LockDocument::compose_device_file),
-        );
-        let enclosed_lock = device_addresses
-            .into_iter()
-            .try_fold(
-                GraphicsLock::from((lock_name, map_index)),
-                |graphics_lock, address_text| {
-                    DeviceAddress::try_from(address_text)
-                        .map_err(LockDocumentError::from)
-                        .and_then(|device_address| {
-                            graphics_lock
-                                .try_add_device(device_address)
-                                .map_err(LockDocumentError::from)
-                        })
-                },
-            )?
-            .replace_device_files(device_files);
-        let admitted_lock = application_names
-            .into_iter()
-            .try_fold(enclosed_lock, |graphics_lock, application_text| {
-                let default_presence = DefaultPresence::from(
-                    maybe_default_owner.as_ref() == Some(&application_text),
-                );
-                ApplicationName::try_from(application_text)
-                    .map_err(LockDocumentError::from)
-                    .and_then(|application_name| {
-                        graphics_lock
-                            .try_admit(application_name, default_presence)
-                            .map_err(LockDocumentError::from)
-                    })
-            })?
-            .record_yield_presence(YieldPresence::from(yield_presence));
-        let demand_lock = graphics_demands.into_iter().try_fold(
-            admitted_lock,
-            |graphics_lock, demand_document| {
-                ApplicationName::try_from(demand_document.application_name)
-                    .map_err(LockDocumentError::from)
-                    .and_then(|application_name| {
-                        let graphics_demand = GraphicsDemand::from((
-                            application_name,
-                            demand_document.waiter_identifier,
-                        ));
-                        graphics_lock
-                            .try_record_demand(graphics_demand)
-                            .map_err(LockDocumentError::from)
-                    })
-            },
-        )?;
-        let console_users = Vec::from_iter(console_users.into_iter().map(GraphicsUser::from));
-        let graphics_lock = match maybe_owner {
-            Some(owner_text) => ApplicationName::try_from(owner_text)
-                .map_err(LockDocumentError::from)
-                .and_then(|owner_name| {
-                    demand_lock
-                        .try_recover_owner(owner_name)
-                        .map_err(LockDocumentError::from)
-                }),
-            None => Ok(demand_lock),
-        }?
-        .record_console_users(console_users);
-        match PassthroughPresence::from(passthrough_presence) {
-            PassthroughPresence::Presence => {
-                Ok(graphics_lock
-                    .record_passthrough(PersistencePresence::from(persistence_presence)))
-            }
-            PassthroughPresence::Absence => Ok(graphics_lock),
         }
     }
 }

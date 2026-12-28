@@ -1,5 +1,5 @@
-use domain_driven_design_core::layer::{InfrastructureLayer, Layer};
-use process_core_invocation::Completion;
+use domain_driven_design_application::layer::{InfrastructureLayer, Layer};
+use process_application::completion::Completion;
 
 #[derive(Clone, Debug, PartialEq, Eq, Hash, PartialOrd, Ord)]
 pub enum CompletionRecord {

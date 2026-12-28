@@ -1,6 +1,6 @@
-use domain_driven_design_core::adapter::Adapter;
-use domain_driven_design_core::layer::{InfrastructureLayer, Layer};
-use domain_driven_design_core::port::{DrivenPort, Port};
+use domain_driven_design_application::adapter::Adapter;
+use domain_driven_design_application::layer::{InfrastructureLayer, Layer};
+use domain_driven_design_application::port::{DrivenPort, Port};
 use lock_application::pause::Pause as PausePort;
 use std::thread;
 use std::time::Duration;
@@ -39,10 +39,10 @@ mod tests {
     fn a_pause_waits_at_least_its_duration() {
         let pause = Pause::from(());
         let duration = Duration::from_millis(20);
-        let start_instant = Instant::now();
+        let instant = Instant::now();
 
         pause.wait_duration(duration);
 
-        assert!(start_instant.elapsed() >= duration);
+        assert!(instant.elapsed() >= duration);
     }
 }

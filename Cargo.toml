@@ -9,7 +9,7 @@ members = [
   "crates/lock/infrastructure/control_group/unified_hierarchy",
   "crates/lock/infrastructure/lock_record/file_system",
   "crates/lock/infrastructure/host_helper/elevation_program",
-  "crates/lock/infrastructure/program_runner/spawner",
+  "crates/lock/infrastructure/program_runner/process",
   "crates/lock/infrastructure/pause/standard_library",
   "crates/lock/application",
   "crates/lock/core/graphics/lock",
@@ -18,9 +18,11 @@ members = [
   "crates/lock/core/device/file",
   "crates/lock/core/device/address",
   "crates/lock/core/name",
+  "crates/process/infrastructure/pause/standard_library",
+  "crates/process/infrastructure/signal_trap/signal_hook",
   "crates/process/infrastructure/spawner/standard_library",
   "crates/process/infrastructure/spawner/transcript",
-  "crates/process/core/invocation",
+  "crates/process/application",
 ]
 
 [workspace.package]
@@ -37,7 +39,7 @@ unsafe_code = "forbid"
 name = "baton"
 
 [workspace.dependencies]
-domain_driven_design_core = { git = "https://github.com/clemenscodes/ddd" }
+domain_driven_design_application = { git = "https://github.com/clemenscodes/ddd" }
 berkeley_packet_filter = { git = "https://github.com/clemenscodes/berkeley_packet_filter", rev = "8143aca9c24114cb0d9f5eb9f49e212d0a5625c9" }
 rustix = { version = "=1.1.7", features = ["fs", "process", "std"] }
 signal-hook = { version = "=0.4.6", default-features = false }
@@ -52,7 +54,7 @@ lock_infrastructure_task_table_process_file_system = { path = "crates/lock/infra
 lock_infrastructure_control_group_unified_hierarchy = { path = "crates/lock/infrastructure/control_group/unified_hierarchy" }
 lock_infrastructure_lock_record_file_system = { path = "crates/lock/infrastructure/lock_record/file_system" }
 lock_infrastructure_host_helper_elevation_program = { path = "crates/lock/infrastructure/host_helper/elevation_program" }
-lock_infrastructure_program_runner_spawner = { path = "crates/lock/infrastructure/program_runner/spawner" }
+lock_infrastructure_program_runner_process = { path = "crates/lock/infrastructure/program_runner/process" }
 lock_infrastructure_pause_standard_library = { path = "crates/lock/infrastructure/pause/standard_library" }
 lock_application = { path = "crates/lock/application" }
 lock_core_graphics_lock = { path = "crates/lock/core/graphics/lock" }
@@ -61,9 +63,11 @@ lock_core_graphics_user = { path = "crates/lock/core/graphics/user" }
 lock_core_device_file = { path = "crates/lock/core/device/file" }
 lock_core_device_address = { path = "crates/lock/core/device/address" }
 lock_core_name = { path = "crates/lock/core/name" }
+process_infrastructure_pause_standard_library = { path = "crates/process/infrastructure/pause/standard_library" }
+process_infrastructure_signal_trap_signal_hook = { path = "crates/process/infrastructure/signal_trap/signal_hook" }
 process_infrastructure_spawner_standard_library = { path = "crates/process/infrastructure/spawner/standard_library" }
 process_infrastructure_spawner_transcript = { path = "crates/process/infrastructure/spawner/transcript" }
-process_core_invocation = { path = "crates/process/core/invocation" }
+process_application = { path = "crates/process/application" }
 
 [profile.release]
 codegen-units = 1

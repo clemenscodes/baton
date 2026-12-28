@@ -4,15 +4,18 @@ mod error;
 pub use configuration::HelperConfiguration;
 pub use error::HostHelperError;
 
-use domain_driven_design_core::adapter::Adapter;
-use domain_driven_design_core::layer::{InfrastructureLayer, Layer};
-use domain_driven_design_core::port::{DrivenPort, Port};
+use domain_driven_design_application::adapter::Adapter;
+use domain_driven_design_application::layer::{InfrastructureLayer, Layer};
+use domain_driven_design_application::port::{DrivenPort, Port};
 use lock_application::acquisition::Acquisition;
 use lock_application::acquisition::mode::force_presence::ForcePresence;
+use lock_application::device::tree::passthrough_presence::PassthroughPresence;
 use lock_application::host_helper::HostHelper as HostHelperPort;
 use lock_application::release::Release;
-use lock_core_graphics_lock::PassthroughPresence;
-use process_core_invocation::{Completion, Invocation, Spawner, Stream};
+use process_application::completion::Completion;
+use process_application::invocation::Invocation;
+use process_application::invocation::stream::Stream;
+use process_application::spawner::Spawner;
 use std::ffi::OsString;
 
 #[derive(Clone, Debug, PartialEq, Eq, Hash, PartialOrd, Ord)]
@@ -48,9 +51,9 @@ impl<SpawnerType: Spawner> HostHelperPort for HostHelper<SpawnerType> {
         let mut request_arguments = vec![
             String::from("acquire"),
             String::from("--lock"),
-            acquisition.lock_name().to_string(),
+            acquisition.lock_text().to_string(),
             String::from("--application"),
-            acquisition.application_name().to_string(),
+            acquisition.application_text().to_string(),
             String::from("--process"),
             acquisition.waiter_identifier().to_string(),
         ];
@@ -72,9 +75,9 @@ impl<SpawnerType: Spawner> HostHelperPort for HostHelper<SpawnerType> {
         let request_arguments = [
             String::from("release"),
             String::from("--lock"),
-            release.lock_name().to_string(),
+            release.lock_text().to_string(),
             String::from("--application"),
-            release.application_name().to_string(),
+            release.application_text().to_string(),
         ];
         self.try_spawn_request(&request_arguments, Stream::Inheritance)
             .map(|_| ())

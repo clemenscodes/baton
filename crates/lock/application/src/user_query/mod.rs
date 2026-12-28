@@ -1,6 +1,6 @@
 use crate::RequestError;
-use domain_driven_design_core::layer::{ApplicationLayer, Layer};
-use domain_driven_design_core::query::Query;
+use domain_driven_design_application::layer::{ApplicationLayer, Layer};
+use domain_driven_design_application::query::Query;
 use lock_core_name::LockName;
 use std::marker::PhantomData;
 
@@ -19,7 +19,11 @@ impl<QueryErrorType> Query for UserQuery<QueryErrorType> {
 }
 
 impl<QueryErrorType> UserQuery<QueryErrorType> {
-    pub fn lock_name(&self) -> &LockName {
+    pub fn lock_text(&self) -> &str {
+        self.lock_name.text()
+    }
+
+    pub(crate) fn lock_name(&self) -> &LockName {
         &self.lock_name
     }
 }
@@ -45,7 +49,7 @@ mod tests {
     fn a_user_query_contains_its_lock() {
         let user_query = UserQuery::<()>::try_from(String::from("rtx3080")).unwrap();
 
-        assert_eq!(user_query.lock_name().text(), "rtx3080");
+        assert_eq!(user_query.lock_text(), "rtx3080");
         assert!(UserQuery::<()>::try_from(String::new()).is_err());
     }
 }

@@ -315,7 +315,8 @@ The family `lock` is the mutex around a GPU, the family `process` starts program
 
 ### The core
 
-Every concept is a crate of its own below `crates/lock/core`.
+Every concept is a crate of its own below `crates/lock/core`. The core builds without the standard library, and
+only `crates/lock/application` names it.
 
 | Crate | What it contains |
 |---|---|
@@ -333,7 +334,10 @@ application that is not eligible is refused.
 ### The application
 
 `crates/lock/application` contains the commands, the queries, two application services and the
-ports.
+ports. What crosses a port is a type of the application, such as `DeviceAddress`, `DeviceFile`,
+`GraphicsUser` and `LockState`, the state of a lock as its record stores it. The application translates
+between these types and the core, so an adapter never names the core, and a stored state that breaks a
+rule of the core is an error of the application that names its lock.
 
 The commands are `Enclosure`, `Admission`, `Dismissal`, `Acquisition`, `Release`, `Refresh`,
 `Removal` and `GuardRun`. The queries are `UserQuery` and `StatusQuery`. `LockAdministration` handles
@@ -364,7 +368,20 @@ Every adapter is named for its port and its technology below `crates/lock/infras
 | `task_table/process_file_system` | the descriptors, the cgroups and the commands under `/proc`, and the signals through rustix |
 | `pause/standard_library` | `std::thread::sleep` |
 | `host_helper/elevation_program` | the spawner of a process with the elevation program, `sudo -n` unless the option names another |
-| `program_runner/spawner` | the spawner of a process, and the trap of the signals of an end through the safe API of the crate `signal-hook` |
+| `program_runner/process` | the supervision of a program in `process_application` |
+
+### The family process
+
+`crates/process/application` starts a program and supervises it to its end. `ProgramSupervisor` handles
+the command `Supervision`. It arms the trap of the signals, starts the program, checks it every
+interval, asks it to end for every signal that arrived, and lifts the trap once the program ended. The
+family has no core, since every value of it crosses a port.
+
+| Port | What it does | What fills it |
+|---|---|---|
+| `Spawner` | starts the program of an invocation and hands it back while it runs | `spawner/standard_library`, and `spawner/transcript` for tests |
+| `SignalTrap` | catches `SIGTERM`, `SIGINT` and `SIGHUP` until it is lifted | `signal_trap/signal_hook`, the safe API of the crate `signal-hook` |
+| `Pause` | waits the interval between two checks | `pause/standard_library` |
 
 ### The product
 

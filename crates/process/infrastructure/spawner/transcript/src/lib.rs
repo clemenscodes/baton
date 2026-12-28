@@ -4,10 +4,12 @@ mod recorded_program;
 pub use completion_record::CompletionRecord;
 pub use recorded_program::RecordedProgram;
 
-use domain_driven_design_core::adapter::Adapter;
-use domain_driven_design_core::layer::{InfrastructureLayer, Layer};
-use domain_driven_design_core::port::{DrivenPort, Port};
-use process_core_invocation::{Completion, Invocation, Spawner as SpawnerPort};
+use domain_driven_design_application::adapter::Adapter;
+use domain_driven_design_application::layer::{InfrastructureLayer, Layer};
+use domain_driven_design_application::port::{DrivenPort, Port};
+use process_application::completion::Completion;
+use process_application::invocation::Invocation;
+use process_application::spawner::Spawner as SpawnerPort;
 use std::collections::VecDeque;
 use std::io;
 use std::sync::{Arc, Mutex};
@@ -118,7 +120,9 @@ impl Spawner {
 #[cfg(test)]
 mod tests {
     use super::*;
-    use process_core_invocation::{ProgramState, RunningProgram, Stream};
+    use process_application::invocation::stream::Stream;
+    use process_application::program_state::ProgramState;
+    use process_application::running_program::RunningProgram;
     use std::ffi::OsString;
 
     mod fixture {
@@ -229,13 +233,13 @@ mod tests {
         });
         let outcome = spawner.try_spawn_invocation(&invocation);
         let recorded_program = spawner.try_start_invocation(&invocation).unwrap();
-        let end_outcome = recorded_program.try_request_end();
+        let program_outcome = recorded_program.try_request_end();
 
         let output = Vec::new();
         let success = Completion::Success { output };
         assert!(poison_outcome.is_err());
         assert_eq!(outcome.ok(), Some(success));
-        assert!(end_outcome.is_ok());
+        assert!(program_outcome.is_ok());
         assert_eq!(
             spawner.invocations(),
             vec![invocation.clone(), invocation.clone()]

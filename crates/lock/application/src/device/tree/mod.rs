@@ -1,8 +1,11 @@
-use domain_driven_design_core::port::DrivenPort;
-use lock_core_device_address::DeviceAddress;
-use lock_core_device_file::DeviceFile;
-use lock_core_graphics_lock::PersistencePresence;
-use lock_core_graphics_user::GraphicsUser;
+pub mod passthrough_presence;
+pub mod persistence_presence;
+
+use crate::device::address::DeviceAddress;
+use crate::device::file::DeviceFile;
+use crate::device::tree::persistence_presence::PersistencePresence;
+use crate::graphics_user::GraphicsUser;
+use domain_driven_design_application::port::DrivenPort;
 use std::error;
 
 pub trait DeviceTree: DrivenPort {

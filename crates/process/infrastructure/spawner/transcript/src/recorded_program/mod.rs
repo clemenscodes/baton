@@ -1,5 +1,8 @@
-use domain_driven_design_core::layer::{InfrastructureLayer, Layer};
-use process_core_invocation::{Completion, Invocation, ProgramState, RunningProgram};
+use domain_driven_design_application::layer::{InfrastructureLayer, Layer};
+use process_application::completion::Completion;
+use process_application::invocation::Invocation;
+use process_application::program_state::ProgramState;
+use process_application::running_program::RunningProgram;
 use std::io;
 use std::sync::{Arc, Mutex};
 

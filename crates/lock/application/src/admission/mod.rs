@@ -1,5 +1,5 @@
 use crate::RequestError;
-use domain_driven_design_core::layer::{ApplicationLayer, Layer};
+use domain_driven_design_application::layer::{ApplicationLayer, Layer};
 use lock_core_graphics_lock::{DefaultPresence, YieldPresence};
 use lock_core_name::{ApplicationName, LockName};
 
@@ -16,19 +16,19 @@ impl Layer for Admission {
 }
 
 impl Admission {
-    pub fn lock_name(&self) -> &LockName {
+    pub(crate) fn lock_name(&self) -> &LockName {
         &self.lock_name
     }
 
-    pub fn application_name(&self) -> &ApplicationName {
+    pub(crate) fn application_name(&self) -> &ApplicationName {
         &self.application_name
     }
 
-    pub fn default_presence(&self) -> DefaultPresence {
+    pub(crate) fn default_presence(&self) -> DefaultPresence {
         self.default_presence
     }
 
-    pub fn yield_presence(&self) -> YieldPresence {
+    pub(crate) fn yield_presence(&self) -> YieldPresence {
         self.yield_presence
     }
 }
@@ -84,7 +84,8 @@ mod tests {
             false,
         ));
 
-        assert!(matches!(outcome, Err(RequestError::Name { .. })));
+        let text = outcome.unwrap_err().to_string();
+        assert!(text.starts_with("`--help` is no name of an application"));
     }
 
     #[test]
@@ -96,6 +97,7 @@ mod tests {
             false,
         ));
 
-        assert!(matches!(outcome, Err(RequestError::Name { .. })));
+        let text = outcome.unwrap_err().to_string();
+        assert!(text.starts_with("`--lock` is no name of a lock"));
     }
 }

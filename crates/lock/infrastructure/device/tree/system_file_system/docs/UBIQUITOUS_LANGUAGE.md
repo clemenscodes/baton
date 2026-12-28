@@ -55,7 +55,6 @@
 | Framebuffer Prefix | The prefix fb of the name of a framebuffer. |
 | Framebuffer Text | The number of a framebuffer as a text. |
 | Framebuffer Texts | The numbers of the framebuffers of a GPU. |
-| Function Address | The PCI address of an entry of the directory of the devices. |
 | Function Files | The device files of a function. |
 | Function Path | The directory of a function in sysfs. |
 | Function Text | The PCI address of a function as sysfs names it. |
@@ -83,7 +82,6 @@
 | Mapping Presence | Whether a virtual console is drawn on a framebuffer of the GPU. |
 | Mapping Text | The answer of the console program for one virtual console. |
 | Maybe Framebuffer Text | The number of the framebuffer a console is drawn on, where the console program names one. |
-| Member Presence | Whether a function of a group belongs to the slot of the GPU. |
 | Metadata | The metadata of the file of a group of vfio, whose identity is its major and its minor. |
 | Minor Label | The label Device Minor of the minor in the information of a GPU of the NVIDIA driver. |
 | Name File | The name name of the file of a virtual console. |
@@ -112,7 +110,7 @@
 | Restoration Texts | The errors of a restoration as the texts a person reads. |
 | Restore Nvidia | To end the drain of an NVIDIA GPU and turn its persistence mode on again after a failed passthrough. |
 | Sender | The end of the channel through which a thread of a write sends its outcome. |
-| Spawner | The spawner of process_core_invocation that starts the console program and the persistence program. |
+| Spawner | The spawner of process_application that starts the console program and the persistence program. |
 | Spawner Type | The type of the spawner a device tree contains. |
 | Start Instant | The moment a wait for the driver of a function began. |
 | Status | The exit status of a program as the operating system reports it. |

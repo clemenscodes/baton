@@ -1,17 +1,18 @@
 use crate::arguments::Arguments;
 use crate::arguments::request::Request;
 use crate::guard_adapters::GuardAdapters;
-use domain_driven_design_core::command::SynchronousCommandHandler;
-use domain_driven_design_core::layer::{Layer, PresentationLayer};
-use domain_driven_design_core::query::SynchronousQueryHandler;
+use crate::supervision_adapters::SupervisionAdapters;
+use domain_driven_design_application::command::SynchronousCommandHandler;
+use domain_driven_design_application::layer::{Layer, PresentationLayer};
+use domain_driven_design_application::query::SynchronousQueryHandler;
 use lock_application::acquisition::mode::AcquisitionMode;
 use lock_application::guard_run::GuardRun;
-use lock_application::host_helper::HostHelper as HostHelperPort;
 use lock_application::lock::guard::LockGuard;
-use lock_application::program_runner::ProgramRunner as ProgramRunnerPort;
 use lock_application::status_query::StatusQuery;
 use lock_infrastructure_host_helper_elevation_program::{HelperConfiguration, HostHelper};
-use lock_infrastructure_program_runner_spawner::{ProgramRunner, RunnerConfiguration};
+use lock_infrastructure_program_runner_process::{ProgramRunner, RunnerConfiguration};
+use process_application::spawner::Spawner;
+use process_application::supervision::supervisor::ProgramSupervisor;
 use std::ffi::OsString;
 use std::io::{self, Write};
 use std::process::ExitCode;
@@ -35,16 +36,14 @@ impl From<Arguments> for CommandLine {
 impl CommandLine {
     const FAILURE_CODE: u8 = 1;
 
-    pub(crate) fn try_respond_exit_code<SpawnerType, SignalTrapType>(
+    pub(crate) fn try_respond_exit_code<SpawnerType>(
         &self,
         (helper_spawner, runner_spawner): (SpawnerType, SpawnerType),
-        signal_trap: SignalTrapType,
         mut output: impl Write,
         mut errors: impl Write,
     ) -> io::Result<ExitCode>
     where
-        HostHelper<SpawnerType>: HostHelperPort,
-        ProgramRunner<SpawnerType, SignalTrapType>: ProgramRunnerPort,
+        SpawnerType: Spawner,
     {
         let elevation_program = OsString::from(self.arguments.elevation_program());
         let elevation_arguments = Vec::from_iter(
@@ -62,11 +61,9 @@ impl CommandLine {
         let host_helper = HostHelper::from((helper_configuration, helper_spawner));
         let check_interval = Duration::from_millis(self.arguments.check_interval());
         let runner_configuration = RunnerConfiguration::from(check_interval);
-        let program_runner = ProgramRunner::from((
-            runner_configuration,
-            runner_spawner,
-            signal_trap,
-        ));
+        let supervision_adapters = SupervisionAdapters::from(runner_spawner);
+        let program_supervisor = ProgramSupervisor::from(supervision_adapters);
+        let program_runner = ProgramRunner::from((runner_configuration, program_supervisor));
         let guard_adapters = GuardAdapters::from((host_helper, program_runner));
         let lock_guard = LockGuard::from(guard_adapters);
         match self.arguments.request() {
@@ -121,7 +118,6 @@ impl CommandLine {
 mod tests {
     use super::*;
     use clap::Parser;
-    use lock_infrastructure_program_runner_spawner::SystemTrap;
     use process_infrastructure_spawner_transcript::CompletionRecord;
 
     mod fixture {
@@ -175,12 +171,7 @@ mod tests {
         let mut errors = Vec::new();
 
         let exit_code = command_line
-            .try_respond_exit_code(
-                (helper_spawner, runner_spawner),
-                SystemTrap::from(()),
-                &mut output,
-                &mut errors,
-            )
+            .try_respond_exit_code((helper_spawner, runner_spawner), &mut output, &mut errors)
             .unwrap();
 
         assert_eq!(exit_code, ExitCode::from(3));
@@ -207,7 +198,6 @@ mod tests {
                     fixture::spawner_factory(Vec::new()),
                     fixture::spawner_factory(vec![CompletionRecord::ExitCode { exit_code: 300 }]),
                 ),
-                SystemTrap::from(()),
                 &mut output,
                 &mut errors,
             ),
@@ -216,7 +206,6 @@ mod tests {
                     fixture::spawner_factory(vec![CompletionRecord::ExitCode { exit_code: 1 }]),
                     fixture::spawner_factory(Vec::new()),
                 ),
-                SystemTrap::from(()),
                 &mut output,
                 &mut errors,
             ),
@@ -246,7 +235,6 @@ mod tests {
                     fixture::spawner_factory(vec![status_output]),
                     fixture::spawner_factory(Vec::new()),
                 ),
-                SystemTrap::from(()),
                 &mut output,
                 &mut errors,
             ),
@@ -255,7 +243,6 @@ mod tests {
                     fixture::spawner_factory(vec![CompletionRecord::Absence]),
                     fixture::spawner_factory(Vec::new()),
                 ),
-                SystemTrap::from(()),
                 &mut output,
                 &mut errors,
             ),
@@ -295,7 +282,6 @@ mod tests {
                         fixture::spawner_factory(vec![CompletionRecord::ExitCode { exit_code: 1 }]),
                         fixture::spawner_factory(Vec::new()),
                     ),
-                    SystemTrap::from(()),
                     Vec::new(),
                     fixture::FixtureOutput,
                 )
@@ -306,7 +292,6 @@ mod tests {
                         fixture::spawner_factory(vec![status_output]),
                         fixture::spawner_factory(Vec::new()),
                     ),
-                    SystemTrap::from(()),
                     fixture::FixtureOutput,
                     Vec::new(),
                 )
@@ -317,7 +302,6 @@ mod tests {
                         fixture::spawner_factory(vec![CompletionRecord::Absence]),
                         fixture::spawner_factory(Vec::new()),
                     ),
-                    SystemTrap::from(()),
                     Vec::new(),
                     fixture::FixtureOutput,
                 )

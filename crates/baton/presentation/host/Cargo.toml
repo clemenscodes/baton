@@ -13,7 +13,7 @@ workspace = true
 
 [dependencies]
 clap.workspace = true
-domain_driven_design_core.workspace = true
+domain_driven_design_application.workspace = true
 lock_infrastructure_control_group_unified_hierarchy.workspace = true
 lock_infrastructure_device_program_berkeley_packet_filter.workspace = true
 lock_infrastructure_device_tree_system_file_system.workspace = true

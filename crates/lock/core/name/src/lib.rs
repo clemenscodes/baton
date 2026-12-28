@@ -1,3 +1,7 @@
+#![no_std]
+
+extern crate alloc;
+
 mod application_name;
 mod error;
 mod lock_name;

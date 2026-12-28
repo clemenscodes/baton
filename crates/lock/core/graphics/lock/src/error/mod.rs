@@ -1,6 +1,7 @@
-use domain_driven_design_core::layer::{DomainLayer, Layer};
-use std::error;
-use std::fmt;
+use alloc::string::String;
+use core::error;
+use core::fmt;
+use domain_driven_design_application::layer::{DomainLayer, Layer};
 
 #[derive(Clone, Debug, PartialEq, Eq, Hash, PartialOrd, Ord)]
 pub enum GraphicsLockError {
@@ -79,6 +80,7 @@ impl error::Error for GraphicsLockError {}
 #[cfg(test)]
 mod tests {
     use super::*;
+    use alloc::string::ToString;
 
     #[test]
     fn every_error_of_a_lock_reads_as_a_sentence() {

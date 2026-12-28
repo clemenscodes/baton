@@ -1,10 +1,13 @@
 mod running_program;
 
 use crate::running_program::ChildProgram;
-use domain_driven_design_core::adapter::Adapter;
-use domain_driven_design_core::layer::{InfrastructureLayer, Layer};
-use domain_driven_design_core::port::{DrivenPort, Port};
-use process_core_invocation::{Completion, Invocation, Spawner as SpawnerPort, Stream};
+use domain_driven_design_application::adapter::Adapter;
+use domain_driven_design_application::layer::{InfrastructureLayer, Layer};
+use domain_driven_design_application::port::{DrivenPort, Port};
+use process_application::completion::Completion;
+use process_application::invocation::Invocation;
+use process_application::invocation::stream::Stream;
+use process_application::spawner::Spawner as SpawnerPort;
 use std::io;
 use std::process::{Command, Stdio};
 
@@ -69,7 +72,9 @@ impl Spawner {
 #[cfg(test)]
 mod tests {
     use super::*;
-    use process_core_invocation::{ProgramState, RunningProgram, Variable};
+    use process_application::invocation::variable::Variable;
+    use process_application::program_state::ProgramState;
+    use process_application::running_program::RunningProgram;
     use std::ffi::OsString;
 
     mod fixture {

@@ -9,6 +9,7 @@ The checks of the flake. `docs/GATES.md` states what each refuses.
 | `compilation-<target>-<crate>` | compiles a crate whose `nix/default.nix` names `compilationTargets` for each of them, as `compilation/README.md` states |
 | `gates` | runs `gates check` over the tree |
 | `module` | evaluates the module of NixOS on a host with one lock and reads its rules, as `module/README.md` states |
+| `virtual_machine-<case>` | boots a guest with the module of NixOS and proves one case of a lock in it, as `virtual_machine/README.md` states |
 
 The crates are the members of the root `Cargo.toml` under `crates`, and nothing lists them again. The
 paths the checks of a crate read come from Cargo: `nix/lib/crate_paths` follows the path dependencies

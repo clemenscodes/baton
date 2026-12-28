@@ -50,6 +50,12 @@ before any service starts.
    `run` of another eligible application waits for it or, with `--force`, ends it, and the end of the
    `run` gives the GPU back to the default owner.
 
+The checks `virtual_machine-<case>` of the flake prove the lock without a host and without the owner, in a
+guest with a virtual GPU. They cover the enclosure at the boot, the order of the demands, a deadline,
+every killed guard, a single GPU and the binding to vfio-pci. A host proves what a virtual GPU does not
+have, the driver of NVIDIA with its persistence and its drain, a guest that uses the GPU, and the
+device policies, multiplexers and portals of a desktop.
+
 ## Decided by the owner
 
 - A default owner may yield, chosen per lock, so a controller of the lights of a card ends at every

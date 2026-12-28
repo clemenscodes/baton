@@ -610,6 +610,7 @@ impl<PortsType: LockPorts> LockAdministration<PortsType> {
             let path_text = graphics_lock.application_path_text(application_name);
             graphics_users.retain(|graphics_user| !graphics_user.check_membership(&path_text));
         }
+        self.try_enter_host()?;
         let device_tree = self.lock_ports.device_tree();
         for device_address in graphics_lock.device_addresses() {
             let console_users = device_tree
@@ -1610,7 +1611,10 @@ mod tests {
         );
         assert_eq!(
             store.process_entries,
-            [(String::from("/baton/rtx3080/resolve"), 7)]
+            [
+                (String::from("/baton/host"), 0),
+                (String::from("/baton/rtx3080/resolve"), 7)
+            ]
         );
         assert_eq!(
             store.record_console_users,
@@ -2364,6 +2368,7 @@ mod tests {
                     .filter(|(path_text, _)| path_text == "/baton/host")
             ),
             [
+                &(String::from("/baton/host"), 0),
                 &(String::from("/baton/host"), 0),
                 &(String::from("/baton/host"), 0)
             ]

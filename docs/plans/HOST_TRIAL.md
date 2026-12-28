@@ -1,14 +1,13 @@
 # The trial of a revision on a host
 
 This plan proves a new revision of baton on a host whose installed revision already locks a GPU,
-before the host takes the new one. It runs an acquisition, a deadline, the end of a guard and a
+before the host takes the new one. It runs an acquisition and a
 passthrough with the new programs, and it restores the state it found. It covers the steps of
 `docs/ROADMAP.md` that a change of the ports of a lock can break.
 
-The order of the demands and a guard that is killed need no GPU. They are proved before this trial with
-real processes in a tree of their own, a cgroup below the root as `--hierarchy-directory`, directories
-of their own for the system, the records and the pins, and a device file no driver serves. An open
-answers there that the device is absent for the owner and that it is not permitted for everyone else.
+The checks `virtual_machine-<case>` of the flake are green before the trial. They prove the refresh, the
+deadline, the order of the demands, the exit code, `SIGTERM`, `--force`, a killed guard, the boot and
+a single GPU. This plan contains only what needs the driver and the hardware of a real GPU.
 
 ## Why the host needs no switch
 
@@ -82,33 +81,17 @@ numbers them again. The files of the lock then name the new numbers, and that is
 
 Every step ends the trial when its result differs, and the section about the way back follows.
 
-1. **Reading.** `"$BATON_HOST_PROGRAM" status` prints what `"$installed" status` prints, and
-   `"$BATON_HOST_PROGRAM" users --lock "$lock"` names the program of the default owner alone.
-2. **Refresh.** `"$BATON_HOST_PROGRAM" refresh` exits with 0, and the status is unchanged.
-3. **Denial.** `nvidia-smi --id="$address"` in the root shell, outside the lock, does not reach the
-   GPU.
-4. **Acquisition.** The default owner yields, the program reaches the GPU, and the guard passes the
-   exit code on, so the second command prints 7.
+1. **Reading and denial.** `"$BATON_HOST_PROGRAM" status` prints what `"$installed" status` prints,
+   `"$BATON_HOST_PROGRAM" users --lock "$lock"` names the program of the default owner alone, and
+   `nvidia-smi --id="$address"` in the root shell, outside the lock, does not reach the GPU.
+2. **Acquisition.** The default owner yields, and the program reaches the GPU. Afterwards the status
+   shows that the default owner has the GPU back.
 
    ```bash
    "$new" run --lock "$lock" --application "$application" --deadline 30000 -- nvidia-smi --id="$address"
-   "$new" run --lock "$lock" --application "$application" --deadline 30000 -- sh -c 'exit 7'; echo $?
    ```
 
-   After each of them the service of the default owner gets the GPU back, which the status shows.
-5. **Deadline and signal.** The second run fails after its deadline and names the owner. The signal
-   ends `sleep`, the guard releases the lock and `wait` returns.
-
-   ```bash
-   "$new" run --lock "$lock" --application "$application" --deadline 30000 -- sleep 120 &
-   guard=$!
-   until "$BATON_HOST_PROGRAM" status | grep --quiet "owner $application"; do sleep 1; done
-   "$new" run --lock "$lock" --application "$guest" --deadline 1000 -- true; echo $?
-   kill -TERM "$guard"
-   wait "$guard"; echo $?
-   ```
-
-6. **Passthrough without a guest.** Inside the lock every function of the card has the driver
+3. **Passthrough without a guest.** Inside the lock every function of the card has the driver
    `vfio-pci`, and `/dev/vfio` contains the file of its group. After the end the drivers are those of
    the recorded state.
 
@@ -120,8 +103,9 @@ Every step ends the trial when its result differs, and the section about the way
    drivers | diff "$state/drivers" - && echo restored
    ```
 
-7. **Acquisition after the passthrough.** Step 4 runs again, since the kernel numbered the card again.
-8. **The end.** The status equals the recorded one but for the numbers of the device files, and the
+4. **After the passthrough.** The denial of step 1 and step 2 run again, since the kernel numbered the
+   card again.
+5. **The end.** The status equals the recorded one but for the numbers of the device files, and the
    service of the default owner is active.
 
 ## After the switch

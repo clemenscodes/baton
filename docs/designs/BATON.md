@@ -155,7 +155,9 @@ with the lock in the map of the permissions. A hit allows the open, otherwise it
 cgroup, level 0, is never an owner, since it would permit every process.
 
 The helper is outside every lock too, so the programs it runs on a GPU, such as `nvidia-smi` for the
-persistence and the drain before and after a passthrough, would be denied like every other process.
+persistence and the drain before and after a passthrough, would be denied like every other process. So
+would `con2fbmap`, which reads the map of the consoles through the first framebuffer of the system, and
+that one belongs to the GPU of the lock wherever its driver was first.
 `enclose` therefore creates the cgroup of the helper, `/sys/fs/cgroup/baton/host`, and permits it for
 every lock beside its owner. The helper moves itself there before it runs such a program, and no other
 process ever lives there. That cgroup is never an owner and never an eligible application, and no lock

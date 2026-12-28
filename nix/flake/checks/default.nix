@@ -78,8 +78,13 @@ let
     ) crates
   );
   crateOutputs = crateChecks // coverageChecks // compilationChecks;
+  machineChecks = removeAttrs (callPackage ./virtual_machine { inherit self; }) [
+    "override"
+    "overrideDerivation"
+  ];
 in
 crateOutputs
+// machineChecks
 // {
   module = callPackage ./module { inherit self; };
   gates = callPackage ./gates {
@@ -87,7 +92,7 @@ crateOutputs
     outputNames =
       outputNames
       ++ map (name: "${name} check") (
-        attrNames crateOutputs
+        attrNames (crateOutputs // machineChecks)
         ++ [
           "gates"
           "module"

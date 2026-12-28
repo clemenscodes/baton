@@ -1,0 +1,6 @@
+status = machine.succeed("baton status")
+machine.reboot()
+machine.wait_for_unit("multi-user.target")
+expect_default_owner()
+assert machine.succeed("baton status") == status, machine.succeed("baton status")
+machine.fail("journalctl --boot | grep 'did not admit'")

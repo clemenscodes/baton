@@ -2,13 +2,14 @@
 
 Every output of the flake is a row of this table, and the gate `outputs` refuses a flake and a table
 that do not state the same thing. A row whose name contains `<crate>` is a row for every crate under
-`crates`.
+`crates`, and one whose name contains `<core>` is a row for every core.
 
 | Output | Kind | What it is |
 |---|---|---|
 | `<crate>` | check | the crate, built and tested |
 | `coverage-<crate>` | check | the regions of the crate its tests reach |
 | `gates` | check | every gate that judges the tree |
+| `compilation-web_assembly-<core>` | check | the core, compiled for a target without the standard library |
 | `module` | check | the module of NixOS, evaluated on a host with one lock |
 | `virtual_machine-boot_enclosure` | check | the enclosure of a GPU at the boot of a guest and at its restart |
 | `virtual_machine-demand_order` | check | the order of two waiting demands, a deadline and an exit code in a guest |
@@ -22,4 +23,5 @@ that do not state the same thing. A row whose name contains `<crate>` is a row f
 | `default` | shell | the dev shell `baton` |
 | `formatter` | formatter | the formatter of `nix fmt` |
 
-A crate tagged `nostd` adds a row of its own, `compilation-web_assembly-<name of the crate>`.
+Another crate that builds without the standard library adds a row of its own,
+`compilation-web_assembly-<name of the crate>`.

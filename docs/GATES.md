@@ -90,7 +90,7 @@ its gates from `.moon/tasks/crate.yml`:
 | `nix/build/crate`, `nix/build/coverage` | the same gates pure, over a copy of the tree, outside `moon ci --downstream deep --include-relations`; `<crate>:pure` runs them |
 
 A task lists only the files of its own project as its inputs, and every one of them it reads, so the
-CI never does any work twice: every task that compiles a crate lists its `Cargo.toml`, `*.rs` and
+gate never does any work twice: every task that compiles a crate lists its `Cargo.toml`, `*.rs` and
 `src`, and every task that builds, runs or judges its tests adds its `tests`. Everything else reaches the hash of a task through `deps` with the cache
 strategy `hash`: the `sources` of every crate it depends on, `workspace:toolchain`,
 `workspace:cargo_setting` and `workspace:flake`. A project reads no file of another project; a crate
@@ -125,12 +125,12 @@ tasks:
       mergeArgs: 'replace'
 ```
 
-A crate built without the standard library, tagged `nostd`, names `cargo/compilation/web_assembly`
-in its own `moon.yml` and in its `ci`, which runs `cargo check --release --locked --target
-wasm32v1-none --package <crate>` with the target directory `target/moon/compilation`, and
-`nix/build/compilation/web_assembly` in its `pure`, which builds the check
-`compilation-web_assembly-<crate>` that the attribute `compilationTargets` of its `nix/default.nix`
-names. A check links nothing.
+Every crate built without the standard library, so every core, has the tag `nostd`. With the tag it
+inherits `.moon/tasks/nostd.yml`. The task `cargo/compilation/web_assembly` is part of its `ci` and
+runs `cargo check --release --locked --target wasm32v1-none --package <crate>` with the target
+directory `target/moon/compilation`. The task `nix/build/compilation/web_assembly` is part of its
+`pure` and builds the check `compilation-web_assembly-<crate>`, which the attribute
+`compilationTargets` of its `nix/default.nix` names. A check links nothing.
 
 ## The commit message
 

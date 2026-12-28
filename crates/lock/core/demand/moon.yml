@@ -4,7 +4,7 @@ id: 'lock_core_demand'
 language: 'rust'
 stack: 'systems'
 layer: 'library'
-tags: ['crate', 'lock', 'domain']
+tags: ['crate', 'lock', 'domain', 'nostd']
 
 dependsOn:
   - 'lock_core_name'

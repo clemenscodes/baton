@@ -31,6 +31,7 @@ edition = "2024"
 publish = false
 
 [workspace.lints.rust]
+warnings = "deny"
 unsafe_code = "forbid"
 
 [workspace.lints.clippy]
@@ -43,7 +44,7 @@ domain_driven_design_application = { git = "https://github.com/clemenscodes/ddd"
 berkeley_packet_filter = { git = "https://github.com/clemenscodes/berkeley_packet_filter", rev = "8143aca9c24114cb0d9f5eb9f49e212d0a5625c9" }
 rustix = { version = "=1.1.7", features = ["fs", "process", "std"] }
 signal-hook = { version = "=0.4.6", default-features = false }
-clap = { version = "=4.6.6", features = ["derive", "env", "string"] }
+clap = { version = "=4.6.10", features = ["derive", "env", "string"] }
 serde = { version = "=1.0.230", features = ["derive"] }
 serde_json = "=1.0.157"
 baton_presentation_host = { path = "crates/baton/presentation/host" }

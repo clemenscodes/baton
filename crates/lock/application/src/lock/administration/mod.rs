@@ -169,36 +169,8 @@ impl<PortsType: LockPorts> SynchronousCommandHandler<Acquisition>
                 .try_record_demand(graphics_demand.clone())?;
             self.try_store_lock(&graphics_lock)?;
         }
-        let check_interval = self.lock_setting.check_interval();
-        let acquisition_mode = acquisition.acquisition_mode();
-        let mut wait_duration = Duration::ZERO;
-        loop {
-            let acquisition_step = self.try_advance_acquisition(&acquisition, &graphics_demand)?;
-            let user_text = match acquisition_step {
-                AcquisitionStep::Ownership => return Ok(()),
-                AcquisitionStep::Displacement { process_users } => {
-                    self.try_end_process_users(acquisition.lock_name(), &process_users)?;
-                    continue;
-                }
-                AcquisitionStep::Wait { user_text } => user_text,
-            };
-            if let Some(deadline) = acquisition_mode.maybe_deadline()
-                && wait_duration >= deadline
-            {
-                let _record_lease = self.try_lease_records()?;
-                let graphics_lock = self
-                    .try_load_lock(acquisition.lock_name())?
-                    .drop_demand(waiter_identifier);
-                self.try_store_lock(&graphics_lock)?;
-                let lock_text = acquisition.lock_name().to_string();
-                return Err(AdministrationError::DeadlineExpiry {
-                    lock_text,
-                    user_text,
-                });
-            }
-            self.lock_ports.pause().wait_duration(check_interval);
-            wait_duration += check_interval;
-        }
+        self.try_complete_acquisition(&acquisition, &graphics_demand)
+            .or_else(|error| self.try_withdraw_demand(&acquisition).and(Err(error)))
     }
 }
 
@@ -311,6 +283,59 @@ impl<PortsType: LockPorts> SynchronousQueryHandler<StatusQuery<LockAdministratio
 }
 
 impl<PortsType: LockPorts> LockAdministration<PortsType> {
+    fn try_complete_acquisition(
+        &self,
+        acquisition: &Acquisition,
+        graphics_demand: &GraphicsDemand,
+    ) -> Result<(), LockAdministrationError<PortsType>> {
+        let check_interval = self.lock_setting.check_interval();
+        let acquisition_mode = acquisition.acquisition_mode();
+        let mut wait_duration = Duration::ZERO;
+        loop {
+            let acquisition_step = self.try_advance_acquisition(acquisition, graphics_demand)?;
+            let user_text = match acquisition_step {
+                AcquisitionStep::Ownership => return Ok(()),
+                AcquisitionStep::Displacement { process_users } => {
+                    self.try_end_process_users(acquisition.lock_name(), &process_users)?;
+                    continue;
+                }
+                AcquisitionStep::Wait { user_text } => user_text,
+            };
+            if let Some(deadline) = acquisition_mode.maybe_deadline()
+                && wait_duration >= deadline
+            {
+                let lock_text = acquisition.lock_name().to_string();
+                return Err(AdministrationError::DeadlineExpiry {
+                    lock_text,
+                    user_text,
+                });
+            }
+            self.lock_ports.pause().wait_duration(check_interval);
+            wait_duration += check_interval;
+        }
+    }
+
+    fn try_withdraw_demand(
+        &self,
+        acquisition: &Acquisition,
+    ) -> Result<(), LockAdministrationError<PortsType>> {
+        let _record_lease = self.try_lease_records()?;
+        let graphics_lock = self
+            .try_load_lock(acquisition.lock_name())?
+            .drop_demand(acquisition.waiter_identifier());
+        self.try_store_lock(&graphics_lock)?;
+        let application_name = acquisition.application_name();
+        let maybe_permitted_application = graphics_lock.maybe_permitted_application();
+        if maybe_permitted_application != Some(application_name)
+            && graphics_lock.application_names().contains(application_name)
+        {
+            self.try_revoke_application(&graphics_lock, application_name)?;
+        }
+        maybe_permitted_application.map_or(Ok(()), |permitted_application| {
+            self.try_permit_application(&graphics_lock, permitted_application)
+        })
+    }
+
     fn try_advance_acquisition(
         &self,
         acquisition: &Acquisition,
@@ -318,9 +343,21 @@ impl<PortsType: LockPorts> LockAdministration<PortsType> {
     ) -> Result<AcquisitionStep, LockAdministrationError<PortsType>> {
         let _record_lease = self.try_lease_records()?;
         let recorded_lock = self.try_load_lock(acquisition.lock_name())?;
-        let graphics_lock = self
-            .try_settle_lock(recorded_lock)?
-            .try_record_demand(graphics_demand.clone())?;
+        let graphics_lock = self.try_settle_lock(recorded_lock)?;
+        let waiter_identifier = graphics_demand.waiter_identifier();
+        if !self
+            .lock_ports
+            .task_table()
+            .check_process_presence(waiter_identifier)
+        {
+            self.try_store_lock(&graphics_lock)?;
+            let lock_text = acquisition.lock_name().to_string();
+            return Err(AdministrationError::WaiterAbsence {
+                lock_text,
+                waiter_identifier,
+            });
+        }
+        let graphics_lock = graphics_lock.try_record_demand(graphics_demand.clone())?;
         let acquisition_mode = acquisition.acquisition_mode();
         let force_presence = acquisition_mode.force_presence();
         let application_name = acquisition.application_name();
@@ -1335,10 +1372,10 @@ mod tests {
 
         pub(crate) fn lock_ports_factory() -> FixtureLockPorts {
             let fixture_lock_ports = FixtureLockPorts::default();
-            fixture_lock_ports.store.lock().unwrap().address_files = vec![
-                device_file_factory(1),
-                device_file_factory(2),
-            ];
+            let mut store = fixture_lock_ports.store.lock().unwrap();
+            store.address_files = vec![device_file_factory(1), device_file_factory(2)];
+            store.task_table = BTreeSet::from([7, 8]);
+            drop(store);
             fixture_lock_ports
         }
 
@@ -1391,6 +1428,11 @@ mod tests {
                 acquisition_mode,
             ))
             .unwrap()
+        }
+
+        pub(crate) fn default_admission_factory() -> Admission {
+            Admission::try_from((String::from("rtx3080"), String::from("desktop"), true, true))
+                .unwrap()
         }
 
         pub(crate) fn release_factory(application_text: &str) -> Release {
@@ -1751,6 +1793,290 @@ mod tests {
                 ),
             })
         );
+    }
+
+    #[test]
+    fn two_waiting_demands_take_the_gpu_in_their_order() {
+        let fixture_lock_ports = fixture::lock_ports_factory();
+        let lock_administration = fixture::enclosure_factory(&fixture_lock_ports);
+        let mut graphics_lock = fixture::graphics_lock_factory(&fixture_lock_ports);
+        for (application_text, waiter_identifier) in [("desktop", 9), ("winix", 8)] {
+            let application_name = ApplicationName::try_from(String::from(application_text))
+                .unwrap();
+            graphics_lock = graphics_lock
+                .try_record_demand(GraphicsDemand::from((application_name, waiter_identifier)))
+                .unwrap();
+        }
+        let mut store = fixture_lock_ports.store.lock().unwrap();
+        store
+            .record
+            .insert(String::from("rtx3080"), LockState::from(&graphics_lock));
+        store.task_table.extend([8, 9]);
+        drop(store);
+
+        lock_administration
+            .dispatch_command(fixture::acquisition_factory(
+                "desktop",
+                9,
+                AcquisitionMode::default(),
+            ))
+            .unwrap();
+        let graphics_lock = fixture::graphics_lock_factory(&fixture_lock_ports);
+        let owner_text = graphics_lock.maybe_owner().map(ApplicationName::text);
+        assert_eq!(owner_text, Some("desktop"));
+        assert_eq!(graphics_lock.graphics_demands().len(), 1);
+        lock_administration
+            .dispatch_command(fixture::release_factory("desktop"))
+            .unwrap();
+        lock_administration
+            .dispatch_command(fixture::acquisition_factory(
+                "winix",
+                8,
+                AcquisitionMode::default(),
+            ))
+            .unwrap();
+        let graphics_lock = fixture::graphics_lock_factory(&fixture_lock_ports);
+        let owner_text = graphics_lock.maybe_owner().map(ApplicationName::text);
+        assert_eq!(owner_text, Some("winix"));
+        assert!(graphics_lock.graphics_demands().is_empty());
+        assert!(
+            fixture_lock_ports
+                .store
+                .lock()
+                .unwrap()
+                .displacement
+                .is_empty()
+        );
+    }
+
+    #[test]
+    fn a_free_gpu_waits_for_the_first_demand_until_its_process_ended() {
+        let fixture_lock_ports = fixture::lock_ports_factory();
+        let lock_administration = fixture::enclosure_factory(&fixture_lock_ports);
+        let graphics_lock = fixture::graphics_lock_factory(&fixture_lock_ports)
+            .try_record_demand(GraphicsDemand::from((
+                ApplicationName::try_from(String::from("desktop")).unwrap(),
+                9,
+            )))
+            .unwrap();
+        let mut store = fixture_lock_ports.store.lock().unwrap();
+        store
+            .record
+            .insert(String::from("rtx3080"), LockState::from(&graphics_lock));
+        store.task_table.extend([8, 9]);
+        drop(store);
+        let acquisition_mode = AcquisitionMode::from((Some(Duration::ZERO), false, false));
+
+        let outcome = lock_administration.dispatch_command(fixture::acquisition_factory(
+            "winix",
+            8,
+            acquisition_mode,
+        ));
+        fixture_lock_ports
+            .store
+            .lock()
+            .unwrap()
+            .task_table
+            .remove(&9);
+        lock_administration
+            .dispatch_command(fixture::acquisition_factory("winix", 8, acquisition_mode))
+            .unwrap();
+
+        assert!(matches!(
+            outcome,
+            Err(AdministrationError::DeadlineExpiry { .. })
+        ));
+        let graphics_lock = fixture::graphics_lock_factory(&fixture_lock_ports);
+        let owner_text = graphics_lock.maybe_owner().map(ApplicationName::text);
+        assert_eq!(owner_text, Some("winix"));
+        assert!(graphics_lock.graphics_demands().is_empty());
+    }
+
+    #[test]
+    fn a_program_whose_guard_was_killed_owns_the_gpu_until_it_ends() {
+        let fixture_lock_ports = fixture::lock_ports_factory();
+        let lock_administration = fixture::enclosure_factory(&fixture_lock_ports);
+        lock_administration
+            .dispatch_command(fixture::acquisition_factory(
+                "resolve",
+                7,
+                AcquisitionMode::default(),
+            ))
+            .unwrap();
+        let mut store = fixture_lock_ports.store.lock().unwrap();
+        store.task_table.remove(&7);
+        store.task_table.extend([8, 20]);
+        store.process_users = vec![fixture::graphics_user_factory(20, "/baton/rtx3080/resolve")];
+        drop(store);
+        let acquisition_mode = AcquisitionMode::from((Some(Duration::ZERO), false, false));
+
+        let outcome = lock_administration.dispatch_command(fixture::acquisition_factory(
+            "winix",
+            8,
+            acquisition_mode,
+        ));
+        let mut store = fixture_lock_ports.store.lock().unwrap();
+        assert!(store.task_table.contains(&20));
+        store.pause_count = 0;
+        store.former_owner = Some((2, String::from("/baton/rtx3080/resolve")));
+        drop(store);
+        lock_administration
+            .dispatch_command(fixture::acquisition_factory(
+                "winix",
+                8,
+                AcquisitionMode::default(),
+            ))
+            .unwrap();
+
+        assert_eq!(
+            outcome,
+            Err(AdministrationError::DeadlineExpiry {
+                lock_text: String::from("rtx3080"),
+                user_text: String::from("resolve"),
+            })
+        );
+        let graphics_lock = fixture::graphics_lock_factory(&fixture_lock_ports);
+        let owner_text = graphics_lock.maybe_owner().map(ApplicationName::text);
+        assert_eq!(owner_text, Some("winix"));
+        let store = fixture_lock_ports.store.lock().unwrap();
+        assert_eq!(store.pause_count, 2);
+        assert!(store.displacement.is_empty());
+    }
+
+    #[test]
+    fn a_waiter_that_ended_leaves_the_queue_and_never_takes_the_gpu() {
+        let fixture_lock_ports = fixture::lock_ports_factory();
+        let lock_administration = fixture::enclosure_factory(&fixture_lock_ports);
+        let admission = fixture::default_admission_factory();
+        lock_administration.dispatch_command(admission).unwrap();
+        fixture_lock_ports
+            .store
+            .lock()
+            .unwrap()
+            .task_table
+            .remove(&8);
+
+        let outcome = lock_administration.dispatch_command(fixture::acquisition_factory(
+            "winix",
+            8,
+            AcquisitionMode::default(),
+        ));
+
+        assert_eq!(
+            outcome,
+            Err(AdministrationError::WaiterAbsence {
+                lock_text: String::from("rtx3080"),
+                waiter_identifier: 8,
+            })
+        );
+        let graphics_lock = fixture::graphics_lock_factory(&fixture_lock_ports);
+        assert_eq!(graphics_lock.maybe_owner(), None);
+        assert!(graphics_lock.graphics_demands().is_empty());
+        let group_identifier = fixture::group_identifier_factory(&fixture_lock_ports, "desktop");
+        let host_identifier = fixture::host_identifier_factory(&fixture_lock_ports);
+        let store = fixture_lock_ports.store.lock().unwrap();
+        assert!(store.process_entries.is_empty());
+        assert_eq!(
+            store.permissions,
+            BTreeSet::from([(0, host_identifier), (0, group_identifier)])
+        );
+    }
+
+    #[test]
+    fn a_failed_acquisition_leaves_the_permission_with_the_default_owner() {
+        let blueprint = |fixture_lock_ports: &fixture::FixtureLockPorts,
+                         lock_administration: &fixture::FixtureAdministration| {
+            let admission = fixture::default_admission_factory();
+            lock_administration.dispatch_command(admission).unwrap();
+            let mut store = fixture_lock_ports.store.lock().unwrap();
+            store.process_users = vec![fixture::graphics_user_factory(
+                42,
+                "/baton/rtx3080/desktop",
+            )];
+            store.task_table.insert(42);
+            store.sequence = 0;
+        };
+        let fixture_lock_ports = fixture::lock_ports_factory();
+        let lock_administration = fixture::enclosure_factory(&fixture_lock_ports);
+        blueprint(&fixture_lock_ports, &lock_administration);
+        lock_administration
+            .dispatch_command(fixture::acquisition_factory(
+                "winix",
+                8,
+                AcquisitionMode::default(),
+            ))
+            .unwrap();
+        let sequence = fixture_lock_ports.store.lock().unwrap().sequence;
+
+        for rejection in 0..sequence {
+            let fixture_lock_ports = fixture::lock_ports_factory();
+            let lock_administration = fixture::enclosure_factory(&fixture_lock_ports);
+            blueprint(&fixture_lock_ports, &lock_administration);
+            fixture_lock_ports.store.lock().unwrap().rejection = Some(rejection);
+
+            let outcome = lock_administration.dispatch_command(fixture::acquisition_factory(
+                "winix",
+                8,
+                AcquisitionMode::default(),
+            ));
+
+            assert!(outcome.is_err());
+            let group_identifier = fixture::group_identifier_factory(
+                &fixture_lock_ports,
+                "desktop",
+            );
+            let host_identifier = fixture::host_identifier_factory(&fixture_lock_ports);
+            let graphics_lock = fixture::graphics_lock_factory(&fixture_lock_ports);
+            assert!(graphics_lock.graphics_demands().is_empty());
+            assert_eq!(
+                fixture_lock_ports.store.lock().unwrap().permissions,
+                BTreeSet::from([(0, host_identifier), (0, group_identifier)]),
+                "the failure of the call {rejection} left another permission"
+            );
+        }
+        assert!(sequence > 0);
+    }
+
+    #[test]
+    fn every_failure_of_a_withdrawal_is_an_error_of_the_withdrawal() {
+        let sequence = fixture::rejection_factory(
+            |_, lock_administration| {
+                let admission = fixture::default_admission_factory();
+                lock_administration.dispatch_command(admission).unwrap();
+            },
+            |lock_administration| {
+                lock_administration.try_withdraw_demand(&fixture::acquisition_factory(
+                    "winix",
+                    8,
+                    AcquisitionMode::default(),
+                ))
+            },
+        );
+
+        assert!(sequence > 0);
+    }
+
+    #[test]
+    fn every_failure_after_the_end_of_a_waiter_is_an_error_of_the_acquisition() {
+        let sequence = fixture::rejection_factory(
+            |fixture_lock_ports, _| {
+                fixture_lock_ports
+                    .store
+                    .lock()
+                    .unwrap()
+                    .task_table
+                    .remove(&8);
+            },
+            |lock_administration| {
+                lock_administration.dispatch_command(fixture::acquisition_factory(
+                    "winix",
+                    8,
+                    AcquisitionMode::default(),
+                ))
+            },
+        );
+
+        assert!(sequence > 0);
     }
 
     #[test]

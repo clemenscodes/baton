@@ -5,6 +5,11 @@ before the host takes the new one. It runs an acquisition, a deadline, the end o
 passthrough with the new programs, and it restores the state it found. It covers the steps of
 `docs/ROADMAP.md` that a change of the ports of a lock can break.
 
+The order of the demands and a guard that is killed need no GPU. They are proved before this trial with
+real processes in a tree of their own, a cgroup below the root as `--hierarchy-directory`, directories
+of their own for the system, the records and the pins, and a device file no driver serves. An open
+answers there that the device is absent for the owner and that it is not permitted for everyone else.
+
 ## Why the host needs no switch
 
 The programs run from the store under their full paths. The record of a lock, the device program and
@@ -28,7 +33,9 @@ nix build --no-link --print-out-paths .#baton .#baton_host
 ```
 
 The root shell sets the names of the trial. The elevation program is `env`, since the shell already
-runs as root, so the helper finds `con2fbmap` and `nvidia-smi` in the path of the shell.
+runs as root, so the helper finds `con2fbmap` and `nvidia-smi` in the path of the shell. `installed` is
+the helper of the installed revision, never the installed `baton`, since that program follows the
+variables of the trial and would run the new helper.
 
 ```bash
 set -u
@@ -36,7 +43,7 @@ lock=rtx3080
 address=0000:03:00.0
 application=resolve
 guest=winix
-installed="$(command -v baton)"
+installed="$(grep --only-matching "/nix/store/[^' ]*/bin/baton_host" "$(command -v baton)")"
 new=<path of baton>/bin/baton
 export BATON_HOST_PROGRAM=<path of baton_host>/bin/baton_host
 export BATON_ELEVATION_PROGRAM="$(command -v env)"
@@ -117,16 +124,36 @@ Every step ends the trial when its result differs, and the section about the way
 8. **The end.** The status equals the recorded one but for the numbers of the device files, and the
    service of the default owner is active.
 
-A guest itself starts with the helper that the configuration of the host names. Its start and its end
-are therefore proved right after the switch to the new revision, with the generation before it as the
-way back. The first boot after the switch proves the enclosure at the bind of the driver, since the
-record and the pinned maps end with the running system.
+## After the switch
+
+The trial runs the new programs beside the installed ones, so what the host itself starts is proved
+only once it has the new revision. The generation before the switch remains the way back, and nobody
+removes it before this list is done. The owner is present for every item.
+
+1. **The programs.** `baton` and the rule of sudo name the new programs, `baton status` prints the
+   lock as before, and the activation of the switch printed no refused admission.
+2. **The service of the default owner.** Its guard is the new program, it owns the lock and uses the
+   GPU. A service that the switch did not restart still runs the former guard, so the owner restarts
+   it once. An acquisition ends it, and it gets the GPU back after the release.
+3. **The rules of udev.** After a passthrough and its release the log of the kernel and of udev names
+   no failed program, and the status names the files the GPU has now.
+4. **A guest with the GPU.** The guest starts through its hypervisor, sees the GPU and shows a
+   picture. The host reaches the GPU neither before the guest ends nor outside the lock after it.
+   After the guest the functions have the driver of the host, the passthrough is off, and the default
+   owner has the GPU again. The disk of the guest is a snapshot.
+5. **A boot.** The owner restarts the host. Before anything else is started the status names the lock
+   with its eligible applications and its default owner, `nvidia-smi` outside the lock does not reach
+   the GPU, and the service of the default owner uses it. This proves the enclosure at the bind of the
+   driver, since the record and the pinned maps end with the running system.
+
+A deviation ends the list. The owner then returns to the generation before the switch and restarts the
+host, so the GPU is enclosed anew by the former programs.
 
 ## The way back
 
-- A lock whose owner no longer runs is released with the installed helper, whose path the last line
-  of the program `"$installed"` names in `BATON_HOST_PROGRAM`. The request is
-  `release --lock "$lock" --application <owner>`, which also returns a GPU from vfio-pci.
+- A lock whose owner no longer runs is released with
+  `"$installed" release --lock "$lock" --application <owner>`, which also returns a GPU from
+  vfio-pci.
 - A function that has no driver after that release returns to the one of the host by hand.
 
   ```bash

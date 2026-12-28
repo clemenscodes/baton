@@ -111,6 +111,11 @@ An acquisition runs in this order.
    the permission of the application, moves the process of the request into its cgroup and leaves the
    queue.
 
+A guard that is killed while it waits leaves its request to the helper behind. The next check of that
+request finds that its process ended, and it fails without taking the GPU. Every acquisition that
+fails, for this reason or another, takes its demand out of the queue and gives the permission back to
+the owner or the default owner, so no other application is left with it.
+
 A release removes the permission of its owner, binds the consoles again, and gives the lock to the
 first waiting demand or, without one, to the default owner. Starting the desktop again after the
 release is the act of the init or the display manager of the host, which baton never replaces.

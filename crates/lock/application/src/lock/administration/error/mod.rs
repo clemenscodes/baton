@@ -49,6 +49,10 @@ pub enum AdministrationError<
         lock_text: String,
         user_text: String,
     },
+    WaiterAbsence {
+        lock_text: String,
+        waiter_identifier: u32,
+    },
 }
 
 impl<DeviceProgramError, DeviceTreeError, ControlGroupError, LockRecordError, TaskTableError> Layer
@@ -117,6 +121,13 @@ impl<
             } => write!(
                 formatter,
                 "The lock {lock_text} could not be taken, {user_text} survived its end."
+            ),
+            Self::WaiterAbsence {
+                lock_text,
+                waiter_identifier,
+            } => write!(
+                formatter,
+                "The process {waiter_identifier} ended while it waited for the lock {lock_text}."
             ),
         }
     }
@@ -188,7 +199,7 @@ mod tests {
         let lock_text = String::from("rtx3080");
         let owner_text = String::from("winix");
         let user_text = String::from("the process 7 resolve");
-        let error: [TextError; 11] = [
+        let error: [TextError; 12] = [
             AdministrationError::from(GraphicsLockError::DefaultOwnerConflict {
                 lock_text: String::from("rtx3080"),
                 application_text: String::from("winix"),
@@ -217,8 +228,12 @@ mod tests {
                 user_text: user_text.clone(),
             },
             AdministrationError::UserSurvival {
-                lock_text,
+                lock_text: lock_text.clone(),
                 user_text,
+            },
+            AdministrationError::WaiterAbsence {
+                lock_text,
+                waiter_identifier: 8,
             },
         ];
 
@@ -238,6 +253,7 @@ mod tests {
                 "winix owns the lock rtx3080, so it is removed only after the release.",
                 "The lock rtx3080 stayed in use by the process 7 resolve until the deadline.",
                 "The lock rtx3080 could not be taken, the process 7 resolve survived its end.",
+                "The process 8 ended while it waited for the lock rtx3080.",
             ]
         );
     }

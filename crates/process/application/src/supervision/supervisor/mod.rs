@@ -289,8 +289,16 @@ mod tests {
 
         assert_eq!(outcome.unwrap(), completion);
         assert_eq!(
-            fixture_ports.entries_factory()[..4],
-            ["trap", "start", "poll", "request",]
+            fixture_ports.entries_factory(),
+            [
+                "trap",
+                "start",
+                "poll",
+                "request",
+                "pause 200",
+                "poll",
+                "lift"
+            ]
         );
     }
 
@@ -317,11 +325,9 @@ mod tests {
             let fixture_ports = fixture::signal_factory(completion_outcomes, &signal_presences);
             let program_supervisor = ProgramSupervisor::from(&fixture_ports);
             let outcome = program_supervisor.dispatch_command(fixture::supervision_factory());
-            let request_count = fixture_ports
-                .entries_factory()
-                .iter()
-                .filter(|entry| *entry == "request")
-                .count();
+            let entries = fixture_ports.entries_factory();
+            let request_count = entries.iter().filter(|entry| *entry == "request").count();
+            assert!(entries.last().is_some_and(|entry| entry == "lift"));
             (outcome.unwrap(), request_count)
         });
 

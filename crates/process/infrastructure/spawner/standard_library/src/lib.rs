@@ -177,9 +177,9 @@ mod tests {
         let invocation = fixture::invocation_factory("true", &[], Stream::Inheritance);
         let spawner = Spawner::from(());
 
-        let child_program = spawner.try_start_invocation(&invocation).unwrap();
-        std::thread::sleep(std::time::Duration::from_millis(300));
-        let program_state = child_program
+        let mut child = spawner.compose_command(&invocation).spawn().unwrap();
+        while child.try_wait().unwrap().is_none() {}
+        let program_state = ChildProgram::from(child)
             .try_request_end()
             .and_then(RunningProgram::try_poll_state)
             .unwrap();

@@ -301,14 +301,14 @@ mod tests {
 
         #[derive(Clone, Copy, Debug, PartialEq, Eq)]
         pub(crate) enum Operation {
-            TryCreateHashMap,
-            TryUpdateElement,
-            TryDeleteElement,
-            TryLoadDeviceProgram,
-            TryFastenObject,
-            TryOpenObject,
-            TryAttachDeviceProgram,
-            TryDetachDeviceProgram,
+            CreateHashMap,
+            UpdateElement,
+            DeleteElement,
+            LoadDeviceProgram,
+            PinObject,
+            OpenObject,
+            AttachDeviceProgram,
+            DetachDeviceProgram,
         }
 
         #[derive(Debug, Default)]
@@ -348,7 +348,7 @@ mod tests {
                 value_size: u32,
                 entry_limit: u32,
             ) -> io::Result<OwnedFd> {
-                self.try_record(Operation::TryCreateHashMap)?;
+                self.try_record(Operation::CreateHashMap)?;
                 self.maps
                     .lock()
                     .unwrap()
@@ -362,11 +362,11 @@ mod tests {
                 _key: &[u8],
                 _value: &[u8],
             ) -> io::Result<()> {
-                self.try_record(Operation::TryUpdateElement)
+                self.try_record(Operation::UpdateElement)
             }
 
             fn try_delete_element(&self, _map: BorrowedFd<'_>, _key: &[u8]) -> io::Result<()> {
-                self.try_record(Operation::TryDeleteElement)?;
+                self.try_record(Operation::DeleteElement)?;
                 if self.absence {
                     return Err(io::Error::from_raw_os_error(2));
                 }
@@ -378,16 +378,16 @@ mod tests {
                 _instructions: &[u8],
                 _license: &std::ffi::CStr,
             ) -> io::Result<OwnedFd> {
-                self.try_record(Operation::TryLoadDeviceProgram)?;
+                self.try_record(Operation::LoadDeviceProgram)?;
                 Self::try_descriptor()
             }
 
             fn try_fasten_object(&self, _object: BorrowedFd<'_>, _path: &Path) -> io::Result<()> {
-                self.try_record(Operation::TryFastenObject)
+                self.try_record(Operation::PinObject)
             }
 
             fn try_open_object(&self, _path: &Path) -> io::Result<OwnedFd> {
-                self.try_record(Operation::TryOpenObject)?;
+                self.try_record(Operation::OpenObject)?;
                 Self::try_descriptor()
             }
 
@@ -396,7 +396,7 @@ mod tests {
                 _cgroup: BorrowedFd<'_>,
                 _program: BorrowedFd<'_>,
             ) -> io::Result<()> {
-                self.try_record(Operation::TryAttachDeviceProgram)
+                self.try_record(Operation::AttachDeviceProgram)
             }
 
             fn try_detach_device_program(
@@ -404,7 +404,7 @@ mod tests {
                 _cgroup: BorrowedFd<'_>,
                 _program: BorrowedFd<'_>,
             ) -> io::Result<()> {
-                self.try_record(Operation::TryDetachDeviceProgram)
+                self.try_record(Operation::DetachDeviceProgram)
             }
         }
 
@@ -454,13 +454,13 @@ mod tests {
         assert_eq!(
             operations,
             [
-                Operation::TryCreateHashMap,
-                Operation::TryFastenObject,
-                Operation::TryCreateHashMap,
-                Operation::TryFastenObject,
-                Operation::TryLoadDeviceProgram,
-                Operation::TryAttachDeviceProgram,
-                Operation::TryFastenObject,
+                Operation::CreateHashMap,
+                Operation::PinObject,
+                Operation::CreateHashMap,
+                Operation::PinObject,
+                Operation::LoadDeviceProgram,
+                Operation::AttachDeviceProgram,
+                Operation::PinObject,
             ]
         );
         let maps = device_program.device_kernel.maps.lock().unwrap().clone();
@@ -521,12 +521,12 @@ mod tests {
         assert_eq!(
             operations,
             [
-                Operation::TryOpenObject,
-                Operation::TryUpdateElement,
-                Operation::TryUpdateElement,
-                Operation::TryOpenObject,
-                Operation::TryDeleteElement,
-                Operation::TryDeleteElement,
+                Operation::OpenObject,
+                Operation::UpdateElement,
+                Operation::UpdateElement,
+                Operation::OpenObject,
+                Operation::DeleteElement,
+                Operation::DeleteElement,
             ]
         );
         fs::remove_dir_all(pin_directory).unwrap();
@@ -552,10 +552,10 @@ mod tests {
         assert_eq!(
             operations,
             [
-                Operation::TryOpenObject,
-                Operation::TryUpdateElement,
-                Operation::TryOpenObject,
-                Operation::TryDeleteElement,
+                Operation::OpenObject,
+                Operation::UpdateElement,
+                Operation::OpenObject,
+                Operation::DeleteElement,
             ]
         );
         fs::remove_dir_all(pin_directory).unwrap();
@@ -584,7 +584,7 @@ mod tests {
             .clone();
         assert_eq!(
             operations,
-            [Operation::TryOpenObject, Operation::TryDetachDeviceProgram]
+            [Operation::OpenObject, Operation::DetachDeviceProgram]
         );
         assert!(!pin_path.join("program").exists());
         assert!(!pin_path.join("devices").exists());
@@ -612,7 +612,7 @@ mod tests {
         let device_program = fixture::program_factory(
             &pin_directory,
             fixture::FixtureDeviceKernel {
-                rejection_operation: Some(Operation::TryCreateHashMap),
+                rejection_operation: Some(Operation::CreateHashMap),
                 ..fixture::FixtureDeviceKernel::default()
             },
         );
@@ -665,14 +665,14 @@ mod tests {
             fs::remove_dir_all(pin_directory).unwrap();
         }
         for (operation, operation_text) in [
-            (Operation::TryOpenObject, "insert"),
-            (Operation::TryUpdateElement, "insert"),
-            (Operation::TryOpenObject, "delete"),
-            (Operation::TryDeleteElement, "delete"),
-            (Operation::TryOpenObject, "permit"),
-            (Operation::TryUpdateElement, "permit"),
-            (Operation::TryOpenObject, "revoke"),
-            (Operation::TryDeleteElement, "revoke"),
+            (Operation::OpenObject, "insert"),
+            (Operation::UpdateElement, "insert"),
+            (Operation::OpenObject, "delete"),
+            (Operation::DeleteElement, "delete"),
+            (Operation::OpenObject, "permit"),
+            (Operation::UpdateElement, "permit"),
+            (Operation::OpenObject, "revoke"),
+            (Operation::DeleteElement, "revoke"),
         ] {
             let pin_directory = fixture::pin_directory_factory(&format!(
                 "{operation_text}-{operation:?}"
@@ -786,7 +786,7 @@ mod tests {
         fs::create_dir_all(&pin_path).unwrap();
         fs::write(pin_path.join("program"), "").unwrap();
         let device_kernel = fixture::FixtureDeviceKernel {
-            rejection_operation: Some(Operation::TryDetachDeviceProgram),
+            rejection_operation: Some(Operation::DetachDeviceProgram),
             ..fixture::FixtureDeviceKernel::default()
         };
         let device_program = fixture::program_factory(&pin_directory, device_kernel);
@@ -801,7 +801,7 @@ mod tests {
         let device_program = fixture::program_factory(
             &pin_directory,
             fixture::FixtureDeviceKernel {
-                rejection_operation: Some(Operation::TryOpenObject),
+                rejection_operation: Some(Operation::OpenObject),
                 ..fixture::FixtureDeviceKernel::default()
             },
         );

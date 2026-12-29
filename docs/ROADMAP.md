@@ -74,3 +74,9 @@ device policies, multiplexers and portals of a desktop.
 - The name is `baton`.
 - The one call of the system call `bpf` lives in a crate of its own, `berkeley_packet_filter`, with a
   safe API, so baton forbids `unsafe` without an exception.
+
+## Open until the owner decides
+
+- `baton_host` reads the map of the consoles itself, through one call of the kernel in a crate of its
+  own with a safe API, and no longer needs the program `con2fbmap`. The crate lives in a repository of
+  its own, whose name the owner decides.

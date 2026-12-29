@@ -43,6 +43,7 @@ change is in the tree.
 | `docs/STYLE.md` | how code is written, its naming above everything else |
 | `docs/GATES.md` | every gate and what it refuses |
 | `docs/OUTPUTS.md` | what the flake builds and checks |
+| `docs/SYSTEM.md` | what baton needs from the system it runs on, and who provides it on NixOS |
 | `docs/TOOLCHAIN.md` | the toolchain |
 | `docs/IDENTITY.md` | who signs the commits, and the commit gate |
 | `docs/designs/BATON.md` | how the lock works and why, the programs, the tree, the ports and the adapters |

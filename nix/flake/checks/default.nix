@@ -26,12 +26,26 @@ let
       inputs = [ ];
       environment = { };
       features = [ ];
+      kernelModules = [ ];
       tools = [ ];
     }
     // optionalAttrs (crate ? check) (callPackage crate.check { });
+  selectMachine =
+    crate: check:
+    let
+      inherit (checkSetting crate) kernelModules;
+    in
+    if kernelModules == [ ] then
+      check
+    else
+      callPackage ./virtual_machine { inherit check kernelModules; };
   composeChecks =
     prefix: composeCheck:
-    listToAttrs (map (crate: nameValuePair "${prefix}${crate.name}" (composeCheck crate)) crates);
+    listToAttrs (
+      map (
+        crate: nameValuePair "${prefix}${crate.name}" (selectMachine crate (composeCheck crate))
+      ) crates
+    );
   crateChecks = composeChecks "" (
     crate:
     callPackage ./crate {
@@ -62,6 +76,24 @@ let
       source = crateSource (crate // { paths = crate.paths ++ [ "gates.toml" ]; });
     }
   );
+  clippyChecks = listToAttrs (
+    map (
+      crate:
+      nameValuePair "clippy-${crate.name}" (
+        callPackage ./clippy {
+          inherit craneLibrary;
+          inherit (crate) name;
+          inherit (checkSetting crate)
+            inputs
+            environment
+            features
+            tools
+            ;
+          source = crateSource crate;
+        }
+      )
+    ) crates
+  );
   compilationChecks = listToAttrs (
     concatMap (
       crate:
@@ -78,8 +110,8 @@ let
       ) (crate.compilationTargets or { })
     ) crates
   );
-  crateOutputs = crateChecks // coverageChecks // compilationChecks;
-  machineChecks = removeAttrs (callPackage ./virtual_machine { inherit self; }) [
+  crateOutputs = crateChecks // coverageChecks // clippyChecks // compilationChecks;
+  machineChecks = removeAttrs (callPackage ./guest { inherit self; }) [
     "override"
     "overrideDerivation"
   ];

@@ -84,10 +84,15 @@ impl<PortsType: LockPorts> SynchronousCommandHandler<Enclosure> for LockAdminist
             .try_install_program()
             .map_err(|error| AdministrationError::DeviceProgram { error })?;
         let graphics_locks = self.try_load_locks()?;
-        let maybe_graphics_lock = graphics_locks
-            .iter()
-            .find(|graphics_lock| graphics_lock.lock_name() == enclosure.lock_name())
-            .cloned();
+        let device_address = enclosure.device_address();
+        let mut maybe_graphics_lock = None;
+        for graphics_lock in &graphics_locks {
+            if graphics_lock.lock_name() == enclosure.lock_name() {
+                maybe_graphics_lock = Some(graphics_lock.clone());
+                continue;
+            }
+            graphics_lock.try_check_device_absence(&device_address)?;
+        }
         let map_index = graphics_locks
             .iter()
             .map(GraphicsLock::map_index)
@@ -96,7 +101,7 @@ impl<PortsType: LockPorts> SynchronousCommandHandler<Enclosure> for LockAdminist
         let lock_name = enclosure.lock_name().clone();
         let graphics_lock = maybe_graphics_lock
             .unwrap_or_else(|| GraphicsLock::from((lock_name, map_index)))
-            .try_add_device(enclosure.device_address())?;
+            .enclose_device(device_address);
         self.try_permit_host(&graphics_lock)?;
         let graphics_lock = self.try_update_device_files(graphics_lock)?;
         self.try_store_lock(&graphics_lock)?;
@@ -872,7 +877,8 @@ mod tests {
     use domain_driven_design_application::port::{DrivenPort, Port};
     use std::collections::{BTreeMap, BTreeSet};
     use std::error;
-    use std::sync::Mutex;
+    use std::sync::{Arc, Condvar, Mutex};
+    use std::thread;
 
     mod fixture {
         use super::*;
@@ -918,9 +924,22 @@ mod tests {
             pub(crate) dismissal_sequence: Option<(u32, &'static str)>,
         }
 
+        #[derive(Debug)]
+        pub(crate) struct FixtureRecordLease {
+            pub(crate) record_lease: Arc<(Mutex<bool>, Condvar)>,
+        }
+
+        impl Drop for FixtureRecordLease {
+            fn drop(&mut self) {
+                *self.record_lease.0.lock().unwrap() = false;
+                self.record_lease.1.notify_one();
+            }
+        }
+
         #[derive(Debug, Default)]
         pub(crate) struct FixtureLockPorts {
             pub(crate) store: Mutex<FixtureStore>,
+            pub(crate) record_lease: Arc<(Mutex<bool>, Condvar)>,
         }
 
         impl Layer for FixtureLockPorts {
@@ -938,6 +957,10 @@ mod tests {
                 &self,
                 port_name: &'static str,
             ) -> Result<(), FixtureError> {
+                assert!(
+                    port_name != "record" || *self.record_lease.0.lock().unwrap(),
+                    "a request reads and writes the records only under its lease"
+                );
                 let mut store = self.store.lock().unwrap();
                 if store.rejection_port == Some(port_name) {
                     return Err(FixtureError {
@@ -1183,10 +1206,20 @@ mod tests {
 
         impl LockRecord for FixtureLockPorts {
             type Error = FixtureError;
-            type RecordLease = ();
+            type RecordLease = FixtureRecordLease;
 
-            fn try_lease_records(&self) -> Result<(), FixtureError> {
-                self.outcome_factory("record")
+            fn try_lease_records(&self) -> Result<FixtureRecordLease, FixtureError> {
+                let mut presence = self.record_lease.0.lock().unwrap();
+                while *presence {
+                    presence = self.record_lease.1.wait(presence).unwrap();
+                }
+                *presence = true;
+                drop(presence);
+                let record_lease = FixtureRecordLease {
+                    record_lease: Arc::clone(&self.record_lease),
+                };
+                self.outcome_factory("record")?;
+                Ok(record_lease)
             }
 
             fn try_load_lock(&self, lock_name: &str) -> Result<Option<LockState>, FixtureError> {
@@ -1506,16 +1539,115 @@ mod tests {
             [0, 0]
         );
         drop(store);
-        let outcome = lock_administration.dispatch_command(enclosure);
-        assert!(matches!(
-            outcome,
-            Err(AdministrationError::GraphicsLock { .. })
-        ));
         let enclosure = Enclosure::try_from((String::from("quadro"), String::from("0000:04:00.0")))
             .unwrap();
         lock_administration.dispatch_command(enclosure).unwrap();
         let store = fixture_lock_ports.store.lock().unwrap();
         assert_eq!(store.record.get("quadro").unwrap().map_index(), 1);
+    }
+
+    #[test]
+    fn an_enclosure_of_a_locked_gpu_finds_its_files_again_and_changes_nothing_else() {
+        let fixture_lock_ports = fixture::lock_ports_factory();
+        let lock_administration = fixture::enclosure_factory(&fixture_lock_ports);
+        lock_administration
+            .dispatch_command(fixture::default_admission_factory())
+            .unwrap();
+        lock_administration
+            .dispatch_command(fixture::acquisition_factory(
+                "resolve",
+                7,
+                AcquisitionMode::default(),
+            ))
+            .unwrap();
+        let graphics_lock = fixture::graphics_lock_factory(&fixture_lock_ports);
+        let mut store = fixture_lock_ports.store.lock().unwrap();
+        store.address_files = vec![fixture::device_file_factory(3)];
+        store.stale_files = vec![fixture::device_file_factory(1)];
+        let permissions = store.permissions.clone();
+        drop(store);
+        let enclosure = Enclosure::try_from((
+            String::from("rtx3080"),
+            String::from("0000:03:00.0"),
+        ))
+        .unwrap();
+
+        let device_texts = lock_administration.dispatch_command(enclosure).unwrap();
+
+        assert_eq!(device_texts, ["character 195:2", "character 195:3"]);
+        let device_files = [
+            fixture::device_file_factory(2),
+            fixture::device_file_factory(3),
+        ];
+        assert_eq!(
+            fixture::graphics_lock_factory(&fixture_lock_ports),
+            graphics_lock.replace_device_files(Vec::from_iter(
+                device_files.iter().copied().map(DeviceFileModel::from)
+            ))
+        );
+        let store = fixture_lock_ports.store.lock().unwrap();
+        assert_eq!(
+            store.device_files.keys().copied().collect::<Vec<_>>(),
+            device_files
+        );
+        assert_eq!(store.permissions, permissions);
+    }
+
+    #[test]
+    fn an_enclosure_of_a_gpu_of_another_lock_is_an_error_and_changes_nothing() {
+        let fixture_lock_ports = fixture::lock_ports_factory();
+        let lock_administration = fixture::enclosure_factory(&fixture_lock_ports);
+        let store = fixture_lock_ports.store.lock().unwrap();
+        let record = store.record.clone();
+        let device_files = store.device_files.clone();
+        let permissions = store.permissions.clone();
+        drop(store);
+
+        for address_text in ["0000:03:00.0", "0000:03:00.1"] {
+            let enclosure = Enclosure::try_from((
+                String::from("quadro"),
+                String::from(address_text),
+            ))
+            .unwrap();
+            let error = lock_administration.dispatch_command(enclosure).unwrap_err();
+            assert_eq!(
+                error.to_string(),
+                format!("The lock rtx3080 already contains the device {address_text}.")
+            );
+        }
+
+        let store = fixture_lock_ports.store.lock().unwrap();
+        assert_eq!(store.record, record);
+        assert_eq!(store.device_files, device_files);
+        assert_eq!(store.permissions, permissions);
+    }
+
+    #[test]
+    fn a_start_and_a_refresh_at_the_same_time_leave_one_complete_lock() {
+        let fixture_lock_ports = fixture::lock_ports_factory();
+
+        thread::scope(|scope| {
+            for position in 0..8 {
+                let fixture_lock_ports = &fixture_lock_ports;
+                scope.spawn(move || match position % 2 {
+                    0 => drop(fixture::enclosure_factory(fixture_lock_ports)),
+                    _ => fixture::administration_factory(fixture_lock_ports)
+                        .dispatch_command(Refresh)
+                        .unwrap(),
+                });
+            }
+        });
+
+        let host_identifier = fixture::host_identifier_factory(&fixture_lock_ports);
+        let expectation_ports = fixture::lock_ports_factory();
+        fixture::enclosure_factory(&expectation_ports);
+        let store = fixture_lock_ports.store.lock().unwrap();
+        assert_eq!(store.record, expectation_ports.store.lock().unwrap().record);
+        assert_eq!(store.permissions, BTreeSet::from([(0, host_identifier)]));
+        assert_eq!(
+            store.device_files.values().copied().collect::<Vec<_>>(),
+            [0, 0]
+        );
     }
 
     #[test]

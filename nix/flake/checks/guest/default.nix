@@ -31,6 +31,18 @@ let
       fi
     '';
   };
+  startProgram =
+    hostProgram:
+    writeShellApplication {
+      name = "start";
+      text = ''
+        ${hostProgram} enclose --lock gpu --device ${address}
+        for application in first second third; do
+          ${hostProgram} admit --lock gpu --application "$application"
+        done
+        ${hostProgram} admit --lock gpu --application light --default-owner --yielding
+      '';
+    };
   host =
     { config, pkgs, ... }:
     {
@@ -53,8 +65,10 @@ let
       environment.systemPackages = [
         access
         application
+        (startProgram config.baton.hostProgram)
         pkgs.fbset
       ];
+      environment.variables.HOST_PROGRAM = config.baton.hostProgram;
       systemd.services.light = {
         wantedBy = [ "multi-user.target" ];
         startLimitIntervalSec = 0;
@@ -95,6 +109,7 @@ in
 lib.mapAttrs' composeCheck {
   boot_enclosure = { };
   demand_order = { };
+  enclosure_repetition = { };
   guard_end = { };
   passthrough.boot.kernelParams = [ "fbcon=map:1" ];
   single_gpu = {

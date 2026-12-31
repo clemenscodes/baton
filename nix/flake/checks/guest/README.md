@@ -9,6 +9,7 @@ touches a GPU of the host.
 |---|---|
 | `boot_enclosure` | the boot and a restart of the same guest enclose the GPU, permit the default owner and deny every other process |
 | `demand_order` | two waiting demands are served in their order, a deadline names the owner, and a guard passes the exit code of its program on |
+| `enclosure_repetition` | starts of the host, refreshes and events of udev at the same time all succeed and leave one complete lock, with and without a lock before them, and a second lock never takes the GPU |
 | `guard_end` | a program whose guard was killed owns the GPU until it ends, and the waiting demand gets it then |
 | `passthrough` | a run with `--passthrough` binds the GPU to vfio-pci, the lock contains the file of its group, and the GPU returns to its driver and its default owner |
 | `single_gpu` | with the locked GPU as the only one, a run waits for the default owner, a run with `--force` ends it and unbinds the console, and the default owner gets the GPU back |

@@ -96,7 +96,7 @@ tasks:
       - '/rustfmt.toml'
   nix/build/virtual_machine:
     toolchain: 'system'
-    command: 'nix build --no-link --print-build-logs .#checks.x86_64-linux.virtual_machine-boot_enclosure .#checks.x86_64-linux.virtual_machine-demand_order .#checks.x86_64-linux.virtual_machine-guard_end .#checks.x86_64-linux.virtual_machine-passthrough .#checks.x86_64-linux.virtual_machine-single_gpu .#checks.x86_64-linux.virtual_machine-waiter_end'
+    command: 'nix build --no-link --print-build-logs .#checks.x86_64-linux.virtual_machine-boot_enclosure .#checks.x86_64-linux.virtual_machine-demand_order .#checks.x86_64-linux.virtual_machine-enclosure_repetition .#checks.x86_64-linux.virtual_machine-guard_end .#checks.x86_64-linux.virtual_machine-passthrough .#checks.x86_64-linux.virtual_machine-single_gpu .#checks.x86_64-linux.virtual_machine-waiter_end'
     inputs:
       - '/.cargo/**/*'
       - '/.claude/**/*'

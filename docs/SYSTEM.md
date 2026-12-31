@@ -108,6 +108,11 @@ The enclosure is a short program of the system, since only the system knows its 
 application, with `--default-owner` and `--yielding` where they apply. An admission that fails is
 printed, and the next application is admitted regardless.
 
+A system may also run `enclose` and every `admit` without the question. Both succeed again for what the
+lock already contains, and `enclose` then finds the device files of the GPU again, as `refresh` does
+for every lock. Requests that run at the same time wait for each other, so a step of the start and a
+rule of udev may run together. Only a GPU that belongs to another lock is an error.
+
 A change of the configuration while the system runs admits the new applications of a lock that already
 exists with the same `baton_host admit`.
 

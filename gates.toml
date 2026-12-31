@@ -37,8 +37,8 @@ rust = [
     "writeln", "zip",
 ]
 rustix = [
-    "CWD", "Fifo", "FlockOperation", "LockExclusive", "Pid", "RUSR", "TERM", "WUSR", "flock",
-    "from_child", "kill_process", "mknodat", "rustix",
+    "CWD", "Fifo", "FlockOperation", "LockExclusive", "NonBlockingLockShared", "Pid", "RUSR", "TERM",
+    "WUSR", "flock", "from_child", "kill_process", "mknodat", "rustix",
 ]
 serde = [
     "Deserialize", "Serialize", "serde",
@@ -51,12 +51,13 @@ serde_json = [
     "register_conditional_default", "signal_hook",
 ]
 std = [
-    "AsFd", "AsRawFd", "AtomicBool", "BorrowedFd", "BrokenPipe", "CStr", "ErrorKind", "FileTypeExt",
-    "Instant", "InvalidInput", "JoinHandle", "MetadataExt", "Mutex", "NotFound", "OwnedFd",
-    "ParseIntError", "PermissionDenied", "PhantomData", "Unsupported", "VecDeque", "as_fd",
-    "as_raw_fd", "contains_key", "elapsed", "fd", "from_raw", "from_raw_os_error", "from_secs",
-    "id", "inherit", "ino", "into_inner", "is_char_device", "is_symlink", "kind", "load", "marker",
-    "mpsc", "name", "now", "permissions", "pop_front", "raw_os_error", "rdev", "read_link",
-    "recv_timeout", "rename", "round", "scope", "set_permissions", "set_readonly", "signal",
-    "sleep", "sort_unstable", "swap", "symlink", "unix",
+    "AsFd", "AsRawFd", "AtomicBool", "BorrowedFd", "BrokenPipe", "CStr", "Condvar", "ErrorKind",
+    "FileTypeExt", "Instant", "InvalidInput", "JoinHandle", "MetadataExt", "Mutex", "NotFound",
+    "OwnedFd", "ParseIntError", "PermissionDenied", "PhantomData", "Unsupported", "VecDeque",
+    "as_fd", "as_raw_fd", "contains_key", "elapsed", "fd", "from_raw", "from_raw_os_error",
+    "from_secs", "id", "inherit", "ino", "into_inner", "is_char_device", "is_symlink", "kind",
+    "load", "marker", "mpsc", "name", "notify_one", "now", "permissions", "pop_front",
+    "raw_os_error", "rdev", "read_link", "recv_timeout", "rename", "round", "scope",
+    "set_permissions", "set_readonly", "signal", "sleep", "sort_unstable", "swap", "symlink",
+    "unix",
 ]

@@ -184,6 +184,36 @@ impl GraphicsLock {
         Ok(self)
     }
 
+    pub fn enclose_device(mut self, device_address: DeviceAddress) -> Self {
+        if self.check_device_presence(&device_address) {
+            return self;
+        }
+        self.device_addresses.push(device_address);
+        self.device_addresses.sort();
+        self
+    }
+
+    pub fn try_check_device_absence(
+        &self,
+        device_address: &DeviceAddress,
+    ) -> Result<(), GraphicsLockError> {
+        if self.check_device_presence(device_address) {
+            let lock_text = self.lock_name.to_string();
+            let address_text = device_address.to_string();
+            return Err(GraphicsLockError::DeviceRepetition {
+                lock_text,
+                address_text,
+            });
+        }
+        Ok(())
+    }
+
+    fn check_device_presence(&self, device_address: &DeviceAddress) -> bool {
+        self.device_addresses
+            .iter()
+            .any(|enclosed_address| enclosed_address.share_slot(device_address))
+    }
+
     pub fn replace_device_files(mut self, device_files: Vec<DeviceFile>) -> Self {
         self.device_files = device_files;
         self.device_files.sort();
@@ -447,6 +477,52 @@ mod tests {
                 lock_text: String::from("rtx3080"),
                 address_text: String::from("0000:03:00.0"),
             })
+        );
+    }
+
+    #[test]
+    fn an_enclosed_device_is_added_once_and_a_function_of_its_slot_changes_nothing() {
+        let device_address = ["0000:04:00.0", "0000:03:00.0", "0000:03:00.1"]
+            .map(|address_text| DeviceAddress::try_from(String::from(address_text)).unwrap());
+        let graphics_lock = fixture::graphics_lock_factory()
+            .enclose_device(device_address[0])
+            .enclose_device(device_address[1]);
+
+        assert_eq!(
+            graphics_lock.device_addresses(),
+            &[device_address[1], device_address[0]]
+        );
+        assert_eq!(
+            graphics_lock
+                .clone()
+                .enclose_device(device_address[1])
+                .enclose_device(device_address[2]),
+            graphics_lock
+        );
+    }
+
+    #[test]
+    fn a_function_of_the_slot_of_a_lock_is_an_error_for_a_second_lock() {
+        let device_address = ["0000:03:00.0", "0000:03:00.1", "0000:04:00.0"]
+            .map(|address_text| DeviceAddress::try_from(String::from(address_text)).unwrap());
+        let graphics_lock = fixture::graphics_lock_factory().enclose_device(device_address[0]);
+
+        let outcome = device_address
+            .map(|device_address| graphics_lock.try_check_device_absence(&device_address));
+
+        assert_eq!(
+            outcome,
+            [
+                Err(GraphicsLockError::DeviceRepetition {
+                    lock_text: String::from("rtx3080"),
+                    address_text: String::from("0000:03:00.0"),
+                }),
+                Err(GraphicsLockError::DeviceRepetition {
+                    lock_text: String::from("rtx3080"),
+                    address_text: String::from("0000:03:00.1"),
+                }),
+                Ok(()),
+            ]
         );
     }
 

@@ -245,6 +245,20 @@ mod tests {
     }
 
     #[test]
+    fn a_lease_excludes_every_other_request_until_it_ends() {
+        let record_directory = fixture::record_directory_factory("lease");
+        let lock_record = fixture::lock_record_factory(&record_directory);
+        let record_lease = lock_record.try_lease_records().unwrap();
+        let lease_file = File::open(record_directory.join("lease")).unwrap();
+
+        assert!(rustix::fs::flock(&lease_file, FlockOperation::NonBlockingLockShared).is_err());
+        drop(record_lease);
+        assert!(rustix::fs::flock(&lease_file, FlockOperation::NonBlockingLockShared).is_ok());
+
+        fs::remove_dir_all(record_directory).unwrap();
+    }
+
+    #[test]
     fn a_record_names_the_kind_of_every_user_as_the_records_of_every_host_do() {
         let record_directory = fixture::record_directory_factory("kind");
         let lock_record = fixture::lock_record_factory(&record_directory);

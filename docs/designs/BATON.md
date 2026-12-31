@@ -230,7 +230,10 @@ elevation program the host allows for exactly that helper.
 `baton_host` answers these requests.
 
 - `enclose --lock <name> --device <address>` puts a GPU under a lock and attaches the program to the
-  root when it is absent. It prints the device files it locks.
+  root when it is absent. It prints the device files it locks. For a GPU the lock already contains it
+  finds the device files again and leaves the owner, the applications and the demands as they are, so
+  a start of the host and a rule of udev may both run it, in any order and at the same time. A GPU
+  whose slot belongs to another lock is an error, and nothing changes.
 - `admit --lock <name> --application <name> [--default-owner [--yielding]]` makes an application
   eligible and creates its cgroup, with `--yielding` as a default owner that yields. `dismiss --lock <name> --application <name>` makes it ineligible again.
 - `acquire --lock <name> --application <name> --process <pid> [--deadline <ms>] [--force]

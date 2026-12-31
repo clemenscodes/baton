@@ -43,7 +43,7 @@
 | Displacement | The step of a forced acquisition whose processes must end before the application owns the lock. |
 | Duration | The time a pause waits. |
 | Enclosed Lock | A lock whose devices are restored from its state. |
-| Enclosure | The command that puts a GPU under a lock, installs the device program where it is absent and locks the device files of the GPU. |
+| Enclosure | The command that puts a GPU under a lock, installs the device program where it is absent and locks the device files of the GPU. For a GPU the lock already contains it only finds the device files again. |
 | End Deadline | The time a process has between the request to end it and its kill. |
 | Exit Code | The exit code of the program of a guard run. |
 | File | The module of a device file as it crosses a port. |

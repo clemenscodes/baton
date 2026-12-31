@@ -14,6 +14,7 @@ that do not state the same thing. A row whose name contains `<crate>` is a row f
 | `module` | check | the module of NixOS, evaluated on a host with one lock |
 | `virtual_machine-boot_enclosure` | check | the enclosure of a GPU at the boot of a guest and at its restart |
 | `virtual_machine-demand_order` | check | the order of two waiting demands, a deadline and an exit code in a guest |
+| `virtual_machine-enclosure_repetition` | check | starts, refreshes and events of udev at the same time in a guest |
 | `virtual_machine-guard_end` | check | a guard killed while its program runs in a guest |
 | `virtual_machine-passthrough` | check | the binding of the GPU of a guest to vfio-pci and back |
 | `virtual_machine-single_gpu` | check | a lock around the only GPU of a guest |
